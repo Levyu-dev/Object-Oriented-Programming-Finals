@@ -4,14 +4,28 @@ import java.util.*;
 
 abstract class Questions{
     
+    public enum difficulty {
+        EASY, MEDIUM, HARD
+    }
+
+    public enum topic {
+        VARIABLES_DATA, OPERATORS, CONDITIONAL_STATEMENTS, LOOPS, METHODS, ARRAYS, OOP, EXCEPTION_HANDLING
+    }
+
     //Attributes
     protected String questionText;
     protected String correctAnswer;
+    protected String difficulty;
+    protected String topic;
+    protected int points;
 
     //Question parameter
-    Questions(String questionText, String correctAnswer) {
+    Questions(String questionText, String correctAnswer, String difficulty, String topic, int points) {
         this.questionText = questionText;
         this.correctAnswer = correctAnswer;
+        this.difficulty = difficulty;
+        this.topic = topic;
+        this.points = points;
     }
 
     //Abstract operation
@@ -43,6 +57,21 @@ abstract class Questions{
     public String getQuestionText() {
         return questionText;
     }
+
+    //Gets the quiz difficulty
+    public String getDifficulty() {
+        return difficulty;
+    }
+
+    //Gets the quiz topic
+    public String getTopic() {
+        return topic;
+    }
+
+    //Gets the points
+    public int getPoints() {
+        return points;
+    }
 }
 
 //Sub classes for every type of questions using overriding
@@ -50,8 +79,8 @@ abstract class Questions{
 class MultipleChoiceQuestions extends Questions {
     private String[] choices;
 
-    MultipleChoiceQuestions(String questionText, String[] choices, String correctAnswer) {
-        super(questionText, correctAnswer);
+    MultipleChoiceQuestions(String questionText, String[] choices, String correctAnswer, String difficulty, String topic, int points) {
+        super(questionText, correctAnswer, difficulty, topic, points);
         this.choices = choices;
     }
 
@@ -66,8 +95,8 @@ class MultipleChoiceQuestions extends Questions {
 
 class IdentificationQuestions extends Questions {
 
-    IdentificationQuestions(String questionText, String correctAnswer) {
-        super(questionText, correctAnswer);
+    IdentificationQuestions(String questionText, String correctAnswer, String difficulty, String topic, int points) {
+        super(questionText, correctAnswer, difficulty, topic, points);
     }
 
     @Override
@@ -77,8 +106,8 @@ class IdentificationQuestions extends Questions {
 }
 
 class CodeOutputQuestions extends Questions {
-    CodeOutputQuestions(String questionText, String correctAnswer) {
-        super(questionText, correctAnswer);
+    CodeOutputQuestions(String questionText, String correctAnswer, String difficulty, String topic, int points) {
+        super(questionText, correctAnswer, difficulty, topic, points);
     }
 
     @Override
@@ -88,8 +117,8 @@ class CodeOutputQuestions extends Questions {
 }
 
 class CodeCompletionQuestions extends Questions {
-    CodeCompletionQuestions(String questionText, String correctAnswer) {
-        super(questionText, correctAnswer);
+    CodeCompletionQuestions(String questionText, String correctAnswer, String difficulty, String topic, int points) {
+        super(questionText, correctAnswer, difficulty, topic, points);
     }
 
     @Override
@@ -99,8 +128,8 @@ class CodeCompletionQuestions extends Questions {
 }
 
 class DebuggingQuestions extends Questions {
-    DebuggingQuestions(String questionText, String correctAnswer) {
-        super(questionText, correctAnswer);
+    DebuggingQuestions(String questionText, String correctAnswer, String difficulty, String topic, int points) {
+        super(questionText, correctAnswer, difficulty, topic, points);
     }
 
     @Override
