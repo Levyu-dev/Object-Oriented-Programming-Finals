@@ -10,7 +10,7 @@
                 "${workspaceFolder}\\bin",
                 "-sourcepath",
                 "${workspaceFolder}\\src",
-                "${workspaceFolder}\\src\\app\\Main.java"
+                "${workspaceFolder}\\src\\App\\Main.java"
             ],
             "problemMatcher": "$javac"
         }

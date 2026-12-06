@@ -3,9 +3,16 @@ package App.model;
 import java.util.Scanner;
 
 public abstract class QuizQuestion {
+    public enum Difficulty {
+        EASY,
+        MEDIUM,
+        HARD
+    }
+
     protected final String questionText;
     protected final String correctAnswer;
     private final int points;
+    private Difficulty difficulty = Difficulty.MEDIUM;
 
     QuizQuestion(String questionText, String correctAnswer) {
         this(questionText, correctAnswer, 50);
@@ -41,5 +48,16 @@ public abstract class QuizQuestion {
 
     public int getPoints() {
         return points;
+    }
+
+    public Difficulty getDifficulty() {
+        return difficulty;
+    }
+
+    void setDifficulty(Difficulty difficulty) {
+        if (difficulty == null) {
+            throw new IllegalArgumentException("Difficulty cannot be null.");
+        }
+        this.difficulty = difficulty;
     }
 }

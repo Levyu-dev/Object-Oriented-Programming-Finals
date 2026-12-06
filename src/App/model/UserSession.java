@@ -8,6 +8,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
@@ -17,8 +19,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TreeSet;
 
 public class UserSession {
+    public static final int XP_PER_LEVEL = 100;
+
     public enum QuestionType {
         SHORT_ANSWER,
         MULTIPLE_CHOICE
@@ -113,12 +118,14 @@ public class UserSession {
     public static class StudentRecord {
         private final String name;
         private final String section;
+        private Student progress;
         private int xp;
         private int completedQuizzes;
         private long totalCorrectAnswers;
         private long totalQuestions;
         private int dayStreak;
-        private final List<String> recentActivity = new ArrayList<>();
+        private LocalDate lastQuizDate;
+        private final Set<LocalDate> activityDates = new HashSet<>();
         private final Set<String> unlockedRewardIds = new HashSet<>();
         private boolean hasPerfectQuiz;
         private String buddyCharacterType = "female";
@@ -128,23 +135,52 @@ public class UserSession {
             this.section = section;
             this.xp = xp;
             this.completedQuizzes = completedQuizzes;
+            String studentKey = section.trim().toUpperCase(java.util.Locale.ROOT)
+                    + "\n" + name.trim().toLowerCase(java.util.Locale.ROOT);
+            String username = Base64.getUrlEncoder().withoutPadding().encodeToString(
+                    studentKey.getBytes(StandardCharsets.UTF_8));
+            progress = new Student(name, username);
+            progress.restoreProgress(xp, completedQuizzes, 0, 0, 0, null);
         }
 
         public String getName() { return name; }
         public String getSection() { return section; }
-        public int getXp() { return xp; }
-        public int getCompletedQuizzes() { return completedQuizzes; }
+        public Student getProgress() { return progress; }
+        private void setProgress(Student progress) {
+            this.progress = progress;
+            syncProgressValues();
+        }
+        private void restoreLegacyProgress() {
+            progress.restoreProgress(
+                    xp,
+                    completedQuizzes,
+                    (int) Math.min(Integer.MAX_VALUE, totalCorrectAnswers),
+                    (int) Math.min(Integer.MAX_VALUE, totalQuestions),
+                    dayStreak,
+                    lastQuizDate);
+            syncProgressValues();
+        }
+        public int getXp() { return progress.getXP(); }
+        public int getCompletedQuizzes() { return progress.getQuizzesCompleted(); }
         public int getAverageQuizScore() {
-            return totalQuestions == 0
-                    ? 0
-                    : (int) Math.round(totalCorrectAnswers * 100.0 / totalQuestions);
+            return (int) Math.round(progress.getOverallAccuracy());
         }
         public double getAccuracy() {
-            return totalQuestions == 0
-                    ? 0.0
-                    : totalCorrectAnswers * 100.0 / totalQuestions;
+            return progress.getOverallAccuracy();
         }
-        public int getDayStreak() { return dayStreak; }
+        public int getDayStreak() { return progress.getDayStreak(); }
+        public int getActiveCurrentStreak() {
+            LocalDate today = LocalDate.now();
+            LocalDate lastActiveDate = progress.getLastActiveDate();
+            return lastActiveDate != null
+                    && !lastActiveDate.isBefore(today.minusDays(1))
+                    && !lastActiveDate.isAfter(today)
+                    ? progress.getDayStreak()
+                    : 0;
+        }
+        public Set<LocalDate> getActivityDates() {
+            return Collections.unmodifiableSet(new HashSet<>(activityDates));
+        }
         public boolean hasPerfectQuiz() { return hasPerfectQuiz; }
         public String getBuddyCharacterType() { return buddyCharacterType; }
         public void setBuddyCharacterType(String characterType) {
@@ -161,37 +197,46 @@ public class UserSession {
         private boolean unlockReward(String rewardId) {
             return unlockedRewardIds.add(rewardId);
         }
-        public List<String> getRecentActivity() {
-            return Collections.unmodifiableList(new ArrayList<>(recentActivity));
-        }
-        public int getLevel() { return (xp / 250) + 1; }
-        public int getXpToNextLevel() { return 250 - (xp % 250); }
+        public List<String> getRecentActivity() { return progress.getRecentActivity(); }
+        public int getLevel() { return progress.getLevel(); }
+        public int getXpProgressToNextLevel() { return getXp() % XP_PER_LEVEL; }
+        public int getXpToNextLevel() { return XP_PER_LEVEL - getXpProgressToNextLevel(); }
         public void addRecentActivity(String activity) {
-            recentActivity.add(0, activity);
-            while (recentActivity.size() > 8) recentActivity.remove(recentActivity.size() - 1);
+            progress.addRecentActivity(activity);
         }
-        public void setDayStreak(int dayStreak) { this.dayStreak = Math.max(0, dayStreak); }
+        public void setDayStreak(int dayStreak) {
+            int safeStreak = Math.max(0, dayStreak);
+            LocalDate lastActiveDate = safeStreak > 0 ? LocalDate.now() : null;
+            progress.setDayStreak(safeStreak, lastActiveDate);
+            syncProgressValues();
+            if (safeStreak > 0) {
+                lastQuizDate = LocalDate.now();
+                activityDates.add(lastQuizDate);
+            }
+        }
 
         public void addPoints(int points) {
-            xp += points;
-            completedQuizzes++;
-            dayStreak = Math.max(1, dayStreak + 1);
-            addRecentActivity("Quiz completed - +" + points + " XP");
+            progress.recordQuizCompletion("Quiz", points);
+            syncProgressValues();
         }
 
-        private void recordQuizResult(int points, int correctAnswers, int questionCount) {
-            if (points < 0 || questionCount <= 0
-                    || correctAnswers < 0 || correctAnswers > questionCount) {
-                throw new IllegalArgumentException("Invalid quiz result.");
-            }
-            xp += points;
-            completedQuizzes++;
-            totalCorrectAnswers += correctAnswers;
-            totalQuestions += questionCount;
+        private void recordQuizResult(
+                String topic, int points, int correctAnswers, int questionCount) {
+            progress.recordQuizResult(topic, correctAnswers, questionCount, points);
             hasPerfectQuiz |= correctAnswers == questionCount;
-            dayStreak = Math.max(1, dayStreak + 1);
-            addRecentActivity("Quiz completed - " + correctAnswers + "/" + questionCount
-                    + " correct (" + points + " XP)");
+            syncProgressValues();
+        }
+
+        private void syncProgressValues() {
+            xp = progress.getXP();
+            completedQuizzes = progress.getQuizzesCompleted();
+            totalCorrectAnswers = progress.getTotalCorrect();
+            totalQuestions = progress.getTotalQuestions();
+            dayStreak = progress.getDayStreak();
+            lastQuizDate = progress.getLastActiveDate();
+            if (lastQuizDate != null) {
+                activityDates.add(lastQuizDate);
+            }
         }
     }
 
@@ -209,6 +254,7 @@ public class UserSession {
     private final File progressFile = new File("data/course-progress.properties");
     private final File tutorialFile = new File("data/student-tutorial.properties");
     private final File studentProgressFile = new File("data/student-progress.properties");
+    private final File legacyStudentRewardsFile = new File("data/student-rewards.properties");
 
     public UserSession() {
         loadCourseProgress();
@@ -224,6 +270,14 @@ public class UserSession {
             studentRecords.add(studentRecord);
         }
         loadStudentProgress(studentRecord);
+        Student savedProgress = Student.loadProgress(
+                studentRecord.getProgress().getUsername());
+        if (savedProgress != null) {
+            studentRecord.setProgress(savedProgress);
+            studentRecord.hasPerfectQuiz |= savedProgress.hasPerfectQuiz();
+        } else {
+            studentRecord.restoreLegacyProgress();
+        }
 
         this.currentStudent = studentRecord;
         this.demoTeacherSession = false;
@@ -242,15 +296,15 @@ public class UserSession {
     private void ensureDemoStudents(String section) {
         if (getStudentsInSection(section).isEmpty()) {
             StudentRecord angel = new StudentRecord("Angel", section, 1250, 8);
-            angel.recordQuizResult(250, 18, 20);
+            angel.recordQuizResult("OOP Basics", 250, 18, 20);
             angel.setDayStreak(5);
             angel.addRecentActivity("Roadmap: OOP Basics - lesson completed");
             StudentRecord carlo = new StudentRecord("Carlo", section, 980, 6);
-            carlo.recordQuizResult(180, 14, 18);
+            carlo.recordQuizResult("Timed Quiz", 180, 14, 18);
             carlo.setDayStreak(3);
             carlo.addRecentActivity("Completed Timed Quiz");
             StudentRecord juana = new StudentRecord("Juana", section, 760, 5);
-            juana.recordQuizResult(120, 11, 16);
+            juana.recordQuizResult("Java Basics", 120, 11, 16);
             juana.setDayStreak(2);
             juana.addRecentActivity("Earned Quiz Starter badge");
             studentRecords.add(angel);
@@ -324,36 +378,113 @@ public class UserSession {
     }
 
     private void loadStudentProgress(StudentRecord student) {
-        if (!studentProgressFile.isFile()) return;
-        Properties properties = new Properties();
-        try (FileInputStream inputStream = new FileInputStream(studentProgressFile)) {
-            properties.load(inputStream);
-        } catch (IOException ioException) {
-            throw new IllegalStateException("Unable to load saved student progress.", ioException);
-        }
-
+        Properties properties = loadStudentProperties(
+                studentProgressFile, "Unable to load saved student progress.");
+        Properties legacyProperties = loadStudentProperties(
+                legacyStudentRewardsFile, "Unable to load saved student rewards.");
         String prefix = getStudentProgressPrefix(student);
-        if (!properties.containsKey(prefix + ".xp")) return;
+        String legacyPrefix = getLegacyStudentProgressPrefix(student);
         try {
-            student.xp = Integer.parseInt(properties.getProperty(prefix + ".xp", "0"));
-            student.completedQuizzes =
-                    Integer.parseInt(properties.getProperty(prefix + ".quizzes", "0"));
-            student.totalCorrectAnswers =
-                    Long.parseLong(properties.getProperty(prefix + ".correct", "0"));
-            student.totalQuestions =
-                    Long.parseLong(properties.getProperty(prefix + ".questions", "0"));
-            student.dayStreak =
-                    Integer.parseInt(properties.getProperty(prefix + ".streak", "0"));
-            student.hasPerfectQuiz =
-                    Boolean.parseBoolean(properties.getProperty(prefix + ".perfect", "false"));
-            student.setBuddyCharacterType(properties.getProperty(prefix + ".buddy", "female"));
-            String savedRewards = properties.getProperty(prefix + ".rewards", "");
-            if (!savedRewards.isEmpty()) {
-                student.unlockedRewardIds.addAll(java.util.Arrays.asList(savedRewards.split(",")));
+            if (properties.containsKey(prefix + ".xp")) {
+                student.xp = Integer.parseInt(properties.getProperty(prefix + ".xp", "0"));
+                student.completedQuizzes =
+                        Integer.parseInt(properties.getProperty(prefix + ".quizzes", "0"));
+                student.totalCorrectAnswers =
+                        Long.parseLong(properties.getProperty(prefix + ".correct", "0"));
+                student.totalQuestions =
+                        Long.parseLong(properties.getProperty(prefix + ".questions", "0"));
+                student.dayStreak =
+                        Integer.parseInt(properties.getProperty(prefix + ".streak", "0"));
+                student.hasPerfectQuiz =
+                        Boolean.parseBoolean(properties.getProperty(prefix + ".perfect", "false"));
+                student.setBuddyCharacterType(properties.getProperty(prefix + ".buddy", "female"));
+                addSavedRewards(student, properties.getProperty(prefix + ".rewards", ""));
+                addActivityDates(
+                        student, properties.getProperty(prefix + ".activityDates", ""));
+                String lastQuizDate = properties.getProperty(prefix + ".lastQuizDate", "");
+                if (!lastQuizDate.isEmpty()) {
+                    student.lastQuizDate = LocalDate.parse(lastQuizDate);
+                    student.activityDates.add(student.lastQuizDate);
+                } else {
+                    student.dayStreak = 0;
+                }
+            }
+
+            if (legacyProperties.containsKey(legacyPrefix + ".xp")) {
+                student.xp = Math.max(student.xp, Integer.parseInt(
+                        legacyProperties.getProperty(legacyPrefix + ".xp", "0")));
+                student.completedQuizzes = Math.max(student.completedQuizzes, Integer.parseInt(
+                        legacyProperties.getProperty(legacyPrefix + ".completedQuizzes", "0")));
+                student.totalCorrectAnswers = Math.max(
+                        student.totalCorrectAnswers,
+                        Long.parseLong(legacyProperties.getProperty(
+                                legacyPrefix + ".totalCorrectAnswers", "0")));
+                student.totalQuestions = Math.max(
+                        student.totalQuestions,
+                        Long.parseLong(legacyProperties.getProperty(
+                                legacyPrefix + ".totalQuestions", "0")));
+                student.dayStreak = Math.max(student.dayStreak, Integer.parseInt(
+                        legacyProperties.getProperty(legacyPrefix + ".currentStreak", "0")));
+                addLegacyRewards(
+                        student, legacyProperties.getProperty(legacyPrefix + ".achievements", ""));
+                String lastQuizDate = legacyProperties.getProperty(
+                        legacyPrefix + ".lastQuizDate", "");
+                if (!lastQuizDate.isEmpty()) {
+                    LocalDate legacyDate = LocalDate.parse(lastQuizDate);
+                    student.activityDates.add(legacyDate);
+                    if (student.lastQuizDate == null
+                            || legacyDate.isAfter(student.lastQuizDate)) {
+                        student.lastQuizDate = legacyDate;
+                    }
+                }
             }
         } catch (NumberFormatException numberFormatException) {
             throw new IllegalStateException("Saved student progress contains invalid values.",
                     numberFormatException);
+        } catch (DateTimeParseException dateException) {
+            throw new IllegalStateException("Saved student activity dates are invalid.",
+                    dateException);
+        }
+    }
+
+    private Properties loadStudentProperties(File file, String errorMessage) {
+        Properties properties = new Properties();
+        if (!file.isFile()) return properties;
+        try (FileInputStream inputStream = new FileInputStream(file)) {
+            properties.load(inputStream);
+        } catch (IOException ioException) {
+            throw new IllegalStateException(errorMessage, ioException);
+        }
+        return properties;
+    }
+
+    private void addSavedRewards(StudentRecord student, String savedRewards) {
+        if (!savedRewards.isEmpty()) {
+            student.unlockedRewardIds.addAll(java.util.Arrays.asList(savedRewards.split(",")));
+        }
+    }
+
+    private void addLegacyRewards(StudentRecord student, String savedRewards) {
+        for (String savedReward : savedRewards.split(",")) {
+            String rewardId = savedReward.trim().toLowerCase(java.util.Locale.ROOT)
+                    .replace('_', '-');
+            for (Reward reward : Reward.getAchievements()) {
+                if (reward.getId().equals(rewardId)) {
+                    student.unlockedRewardIds.add(rewardId);
+                    if ("perfect-run".equals(rewardId)) {
+                        student.hasPerfectQuiz = true;
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    private void addActivityDates(StudentRecord student, String savedDates) {
+        for (String savedDate : savedDates.split(",")) {
+            if (!savedDate.trim().isEmpty()) {
+                student.activityDates.add(LocalDate.parse(savedDate.trim()));
+            }
         }
     }
 
@@ -376,6 +507,9 @@ public class UserSession {
         properties.setProperty(prefix + ".perfect", Boolean.toString(student.hasPerfectQuiz));
         properties.setProperty(prefix + ".buddy", student.buddyCharacterType);
         properties.setProperty(prefix + ".rewards", String.join(",", student.unlockedRewardIds));
+        properties.setProperty(prefix + ".activityDates", getSavedActivityDates(student));
+        properties.setProperty(prefix + ".lastQuizDate",
+                student.lastQuizDate == null ? "" : student.lastQuizDate.toString());
 
         File parent = studentProgressFile.getParentFile();
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
@@ -396,8 +530,29 @@ public class UserSession {
                 + "." + encodedName;
     }
 
+    private String getLegacyStudentProgressPrefix(StudentRecord student) {
+        String encodedSection = Base64.getUrlEncoder().withoutPadding().encodeToString(
+                student.getSection().toUpperCase(java.util.Locale.ROOT)
+                        .getBytes(StandardCharsets.UTF_8));
+        String encodedName = Base64.getUrlEncoder().withoutPadding().encodeToString(
+                student.getName().toLowerCase(java.util.Locale.ROOT)
+                        .getBytes(StandardCharsets.UTF_8));
+        return "student." + encodedSection + "." + encodedName;
+    }
+
+    private String getSavedActivityDates(StudentRecord student) {
+        List<String> dates = new ArrayList<>();
+        for (LocalDate date : new TreeSet<>(student.activityDates)) {
+            dates.add(date.toString());
+        }
+        return String.join(",", dates);
+    }
+
     public void addExperiencePoints(int points) {
-        getCurrentStudent().addPoints(points);
+        StudentRecord student = getCurrentStudent();
+        student.addPoints(points);
+        student.getProgress().saveProgress();
+        saveStudentProgress(student);
     }
 
     public void addExperiencePoints(int points, int correctAnswers, int questionCount) {
@@ -405,18 +560,25 @@ public class UserSession {
     }
 
     public List<String> recordQuizCompletion(int points, int correctAnswers, int questionCount) {
+        return recordQuizCompletion("Quiz", points, correctAnswers, questionCount);
+    }
+
+    public List<String> recordQuizCompletion(
+            String topic, int points, int correctAnswers, int questionCount) {
         StudentRecord student = getCurrentStudent();
-        student.recordQuizResult(points, correctAnswers, questionCount);
+        student.recordQuizResult(topic, points, correctAnswers, questionCount);
         List<String> newlyUnlocked = new ArrayList<>();
         for (Reward reward : Reward.getAchievements()) {
             if (!student.hasReward(reward.getId())
                     && reward.isUnlocked(student.getCompletedQuizzes(),
-                            student.hasPerfectQuiz(), student.getDayStreak(), student.getXp())) {
+                            student.hasPerfectQuiz(), student.getDayStreak(),
+                            student.getXp(), student.getAccuracy())) {
                 student.unlockReward(reward.getId());
                 student.addRecentActivity("Achievement unlocked: " + reward.getName());
                 newlyUnlocked.add(reward.getName());
             }
         }
+        student.getProgress().saveProgress();
         saveStudentProgress(student);
         return newlyUnlocked;
     }

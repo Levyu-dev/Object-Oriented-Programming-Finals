@@ -1,13 +1,16 @@
 package App.ui;
 
-import App.controller.ApplicationController;
-import App.model.UserSession;
 import Mascot.StudyBuddy;
+import App.controller.ApplicationController;
+import App.model.QuizEvent;
+import App.model.Student;
+import App.model.UserSession;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.util.List;
 
 public class DashboardPanel extends BaseScreen {
@@ -18,54 +21,132 @@ public class DashboardPanel extends BaseScreen {
     private JProgressBar continueProgress;
     private JButton continueCourseButton;
     private JPanel continuePanel;
-    private JLabel accuracyLabel;
-    private JLabel quizzesLabel;
-    private JLabel streakLabel;
-    private JButton studyBuddyButton;
+    private StudyBuddy studyBuddy;
+    private JPanel welcomePanel;
+    private JLabel accuracyValueLabel;
+    private JLabel completedQuizzesValueLabel;
+    private JLabel dayStreakValueLabel;
+    private JPanel dayStreakCard;
     private JLabel recentActivityLabel;
-    private final StudyBuddy studyBuddy = new StudyBuddy("StudyBuddy", "female");
-    private String buddyBaseExpression = "thinking";
+    private String currentWelcomeText = "Welcome!";
 
     public DashboardPanel(ApplicationController controller) {
         super(controller);
-        setLayout(new BorderLayout(8, 6));
+        setLayout(new BorderLayout(10, 10));
         setBackground(Theme.PALE_LIME);
-        setBorder(new EmptyBorder(10, 12, 10, 12));
+        setBorder(new EmptyBorder(12, 12, 12, 12));
 
         JPanel topBox = new JPanel();
         topBox.setLayout(new BoxLayout(topBox, BoxLayout.Y_AXIS));
         topBox.setBackground(Theme.PALE_LIME);
 
+        welcomePanel = Theme.createRoundedCard(Theme.DEEP_TEAL, 14);
+        welcomePanel.setLayout(new BorderLayout(12, 0));
+        welcomePanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JPanel welcomeDetails = new JPanel();
+        welcomeDetails.setOpaque(false);
+        welcomeDetails.setLayout(new BoxLayout(welcomeDetails, BoxLayout.Y_AXIS));
+
         welcomeLabel = new JLabel("Welcome!");
         welcomeLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 20));
-        welcomeLabel.setForeground(Theme.TEXT_DARK);
-        welcomeLabel.setHorizontalAlignment(SwingConstants.CENTER);
-        welcomeLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        welcomeLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        welcomeLabel.setForeground(Theme.WHITE);
+        welcomeLabel.setVerticalAlignment(SwingConstants.CENTER);
+        welcomeLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JPanel xpPanel = Theme.createRoundedCard(Theme.DEEP_TEAL, 12);
-        xpPanel.setLayout(new BorderLayout(6, 6));
-        xpPanel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        xpPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 62));
-        xpPanel.setPreferredSize(new Dimension(0, 62));
-        xpPanel.setBorder(new EmptyBorder(8, 0, 8, 0));
+        JLabel yourXpLabel = new JLabel("Your XP");
+        yourXpLabel.setIcon(Theme.loadNamedIcon("zap", 18, 18, Theme.BRIGHT_LIME));
+        yourXpLabel.setIconTextGap(6);
+        yourXpLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 15));
+        yourXpLabel.setForeground(Theme.BRIGHT_LIME);
+        yourXpLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        studyBuddy = new StudyBuddy();
+        studyBuddy.setMascotTypeSelectorVisible(false);
+        studyBuddy.setImageSize(155);
+        studyBuddy.setImageOnRight(true);
+        studyBuddy.setMessageWidth(230);
+        studyBuddy.setMessageForeground(Theme.BRIGHT_LIME);
+        studyBuddy.setPreferredSize(new Dimension(410, 175));
 
         xpLabel = new JLabel("Level 1 - 0 XP");
-        xpLabel.setForeground(Theme.BRIGHT_LIME);
-        xpLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 13));
+        xpLabel.setForeground(Theme.WHITE);
+        xpLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 17));
+        xpLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel milestoneLabel = new JLabel("Progress toward the 2,000 XP milestone");
+        milestoneLabel.setFont(new Font(Theme.UI_FONT, Font.PLAIN, 12));
+        milestoneLabel.setForeground(Theme.BRIGHT_LIME);
+        milestoneLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         xpBar = Theme.createProgressBar(0, 2000, Theme.BRIGHT_LIME, new Color(0, 50, 58));
-        xpPanel.add(xpLabel, BorderLayout.NORTH);
-        xpPanel.add(xpBar, BorderLayout.CENTER);
+        xpBar.setAlignmentX(Component.LEFT_ALIGNMENT);
+        xpBar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 16));
+
+        welcomeDetails.add(welcomeLabel);
+        welcomeDetails.add(Box.createVerticalStrut(12));
+        welcomeDetails.add(yourXpLabel);
+        welcomeDetails.add(Box.createVerticalStrut(4));
+        welcomeDetails.add(xpLabel);
+        welcomeDetails.add(Box.createVerticalStrut(10));
+        welcomeDetails.add(milestoneLabel);
+        welcomeDetails.add(Box.createVerticalStrut(6));
+        welcomeDetails.add(xpBar);
+
+        welcomePanel.add(welcomeDetails, BorderLayout.CENTER);
+        welcomePanel.add(studyBuddy, BorderLayout.EAST);
+        welcomePanel.setPreferredSize(new Dimension(0, 200));
+        welcomePanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 200));
+        welcomePanel.addComponentListener(new java.awt.event.ComponentAdapter() {
+            private boolean compactLayout;
+
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent event) {
+                boolean useCompactLayout = welcomePanel.getWidth() < 590;
+                if (useCompactLayout != compactLayout) {
+                    compactLayout = useCompactLayout;
+                    welcomePanel.removeAll();
+                    if (compactLayout) {
+                        welcomePanel.setLayout(new BoxLayout(welcomePanel, BoxLayout.Y_AXIS));
+                        welcomeDetails.setAlignmentX(Component.LEFT_ALIGNMENT);
+                        studyBuddy.setStackedLayout(true);
+                        studyBuddy.setImageSize(112);
+                        studyBuddy.setMessageWidth(230);
+                        studyBuddy.setPreferredSize(
+                                new Dimension(Math.max(260, welcomePanel.getWidth() - 24), 190));
+                        welcomePanel.setPreferredSize(new Dimension(0, 390));
+                        welcomePanel.setMaximumSize(
+                                new Dimension(Integer.MAX_VALUE, 390));
+                        welcomePanel.add(welcomeDetails);
+                        welcomePanel.add(studyBuddy);
+                    } else {
+                        welcomePanel.setLayout(new BorderLayout(12, 0));
+                        studyBuddy.setStackedLayout(false);
+                        studyBuddy.setImageSize(155);
+                        studyBuddy.setMessageWidth(230);
+                        studyBuddy.setPreferredSize(new Dimension(410, 175));
+                        welcomePanel.setPreferredSize(new Dimension(0, 200));
+                        welcomePanel.setMaximumSize(
+                                new Dimension(Integer.MAX_VALUE, 200));
+                        welcomePanel.add(welcomeDetails, BorderLayout.CENTER);
+                        welcomePanel.add(studyBuddy, BorderLayout.EAST);
+                    }
+                }
+                if (compactLayout) {
+                    studyBuddy.setPreferredSize(
+                            new Dimension(Math.max(260, welcomePanel.getWidth() - 24), 190));
+                }
+                updateWelcomeLabel(compactLayout);
+                welcomePanel.revalidate();
+            }
+        });
 
         continuePanel = Theme.createRoundedCard(Theme.SOFT_LIME_CARD, 12);
-        continuePanel.setLayout(new BorderLayout(8, 4));
-        continuePanel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        continuePanel.setLayout(new BorderLayout(8, 8));
+        continuePanel.setAlignmentX(Component.LEFT_ALIGNMENT);
         continuePanel.setVisible(false);
-        continuePanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 92));
-        continuePanel.setPreferredSize(new Dimension(0, 92));
-        continuePanel.setBorder(new EmptyBorder(6, 0, 6, 0));
 
         continueTitleLabel = new JLabel("Continue OOP Basics Roadmap");
+        continueTitleLabel.setIcon(Theme.loadNamedIcon("roadmap", 18, 18, Theme.DEEP_TEAL));
+        continueTitleLabel.setIconTextGap(6);
         continueTitleLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 13));
         continueTitleLabel.setForeground(Theme.TEXT_DARK);
 
@@ -84,84 +165,99 @@ public class DashboardPanel extends BaseScreen {
         continuePanel.add(continueProgress, BorderLayout.CENTER);
         continuePanel.add(continueCourseButton, BorderLayout.SOUTH);
 
-        topBox.add(welcomeLabel);
-        topBox.add(Box.createVerticalStrut(5));
-        topBox.add(xpPanel);
-        topBox.add(Box.createVerticalStrut(5));
+        topBox.add(welcomePanel);
+        topBox.add(Box.createVerticalStrut(10));
+
+        JPanel statisticsRow = new JPanel(new GridLayout(1, 3, 8, 0));
+        statisticsRow.setBackground(Theme.PALE_LIME);
+        statisticsRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        statisticsRow.setPreferredSize(new Dimension(0, 116));
+        statisticsRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 116));
+
+        accuracyValueLabel = addStatisticCard(
+                statisticsRow, "chart-no-axes-column-increasing", "Accuracy");
+        completedQuizzesValueLabel = addStatisticCard(
+                statisticsRow, "badge-check", "Quizzes Completed");
+        dayStreakValueLabel = addStatisticCard(
+                statisticsRow, "calendar-check", "Day Streak");
+        dayStreakCard = (JPanel) statisticsRow.getComponent(2);
+        dayStreakCard.setToolTipText("View your learning activity calendar");
+        MouseListener openCalendar = new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent event) {
+                Window owner = SwingUtilities.getWindowAncestor(DashboardPanel.this);
+                new LearningCalendarDialog(
+                        owner, controller.getSession().getCurrentStudent()).setVisible(true);
+            }
+        };
+        makeClickable(dayStreakCard, openCalendar);
+
+        topBox.add(statisticsRow);
+        topBox.add(Box.createVerticalStrut(10));
         topBox.add(continuePanel);
-        topBox.add(Box.createVerticalStrut(5));
 
-        JPanel statsGrid = new JPanel(new GridLayout(1, 3, 8, 0));
-        statsGrid.setBackground(Theme.PALE_LIME);
-        statsGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
-        statsGrid.setPreferredSize(new Dimension(0, 64));
-        statsGrid.setAlignmentX(Component.CENTER_ALIGNMENT);
-        accuracyLabel = new JLabel();
-        quizzesLabel = new JLabel();
-        streakLabel = new JLabel();
-        statsGrid.add(createStatCard("Accuracy", accuracyLabel));
-        statsGrid.add(createStatCard("Quizzes", quizzesLabel));
-        statsGrid.add(createStatCard("Day streak", streakLabel));
-        topBox.add(statsGrid);
-        topBox.add(Box.createVerticalStrut(4));
-        recentActivityLabel = new JLabel();
-        recentActivityLabel.setFont(new Font(Theme.UI_FONT, Font.PLAIN, 11));
-        recentActivityLabel.setForeground(Theme.TEXT_DARK);
-        recentActivityLabel.setHorizontalAlignment(SwingConstants.CENTER);
-        recentActivityLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        recentActivityLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
-        topBox.add(recentActivityLabel);
-
-        GridLayout buttonLayout = new GridLayout(1, 4, 6, 0);
-        JPanel activityButtonGrid = new JPanel(buttonLayout);
+        JPanel activityButtonGrid = new JPanel(new GridLayout(1, 4, 6, 0));
         activityButtonGrid.setBackground(Theme.PALE_LIME);
-        activityButtonGrid.setPreferredSize(new Dimension(0, 100));
-        activityButtonGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 100));
+        activityButtonGrid.setPreferredSize(new Dimension(0, 135));
+        activityButtonGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 135));
 
         JButton practiceButton = Theme.createPrimaryButton("<html><center><b>Practice</b><br><small>Own pace</small></center></html>");
-        practiceButton.addActionListener(event -> controller.showStudentScreen("PRACTICE"));
+        practiceButton.addActionListener(event -> controller.showPracticeWithMode("Practice"));
 
         JButton timedQuizButton = Theme.createPrimaryButton("<html><center><b>Timed Quiz</b><br><small>Beat clock</small></center></html>");
-        timedQuizButton.addActionListener(event -> controller.launchTimedQuiz(5));
+        timedQuizButton.addActionListener(event -> controller.showPracticeWithMode("Timed Quiz"));
 
         JButton finalBossButton = Theme.createPrimaryButton("<html><center><b>Final Boss</b><br><small>Big test</small></center></html>");
-        finalBossButton.addActionListener(event -> controller.launchFinalBossQuiz(10));
+        finalBossButton.addActionListener(event -> controller.showPracticeWithMode("Final Boss"));
 
         JButton partyModeButton = Theme.createPrimaryButton("<html><center><b>Party Mode</b><br><small>With friends</small></center></html>");
-        partyModeButton.addActionListener(event -> controller.launchPartyQuiz(5));
+        partyModeButton.addActionListener(event -> controller.showPracticeWithMode("Party Mode"));
 
         activityButtonGrid.add(practiceButton);
         activityButtonGrid.add(timedQuizButton);
         activityButtonGrid.add(finalBossButton);
         activityButtonGrid.add(partyModeButton);
 
-        studyBuddyButton = Theme.createWhiteButton("<html><center><b>StudyBuddy:</b> Every bug you fix makes you better!</center></html>");
-        studyBuddyButton.setPreferredSize(new Dimension(0, 44));
-        studyBuddyButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        studyBuddyButton.setIconTextGap(8);
-        studyBuddyButton.setToolTipText("Click to switch StudyBuddy's character");
-        studyBuddyButton.addActionListener(event -> toggleBuddyCharacter());
-
-        JPanel studyBuddyPanel = new JPanel(new BorderLayout());
-        studyBuddyPanel.setBackground(Theme.PALE_LIME);
-        studyBuddyPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        studyBuddyPanel.add(studyBuddyButton, BorderLayout.CENTER);
-
-        JPanel activityArea = new JPanel();
-        activityArea.setLayout(new BoxLayout(activityArea, BoxLayout.Y_AXIS));
+        JPanel activityArea = new JPanel(new GridBagLayout());
         activityArea.setBackground(Theme.PALE_LIME);
-        activityArea.add(activityButtonGrid);
-        activityArea.add(Box.createVerticalStrut(4));
-        activityArea.add(studyBuddyPanel);
-        activityArea.addComponentListener(new ComponentAdapter() {
+        GridBagConstraints gameModeConstraints = new GridBagConstraints();
+        gameModeConstraints.gridx = 0;
+        gameModeConstraints.gridy = 0;
+        gameModeConstraints.weightx = 1;
+        gameModeConstraints.fill = GridBagConstraints.HORIZONTAL;
+        gameModeConstraints.insets = new Insets(0, 0, 8, 0);
+        activityArea.add(activityButtonGrid, gameModeConstraints);
+        JPanel recentActivityCard = Theme.createRoundedCard(Theme.SOFT_LIME_CARD, 10);
+        recentActivityCard.setLayout(new BorderLayout(0, 4));
+        recentActivityCard.setBorder(new EmptyBorder(8, 10, 8, 10));
+        recentActivityCard.setPreferredSize(new Dimension(0, 92));
+        recentActivityCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 92));
+        JLabel recentActivityTitle = new JLabel("Recent Activity");
+        recentActivityTitle.setFont(new Font(Theme.UI_FONT, Font.BOLD, 13));
+        recentActivityTitle.setForeground(Theme.TEXT_DARK);
+        recentActivityLabel = new JLabel();
+        recentActivityLabel.setFont(new Font(Theme.UI_FONT, Font.PLAIN, 11));
+        recentActivityLabel.setForeground(Theme.TEXT_DARK);
+        recentActivityCard.add(recentActivityTitle, BorderLayout.NORTH);
+        recentActivityCard.add(recentActivityLabel, BorderLayout.CENTER);
+        GridBagConstraints recentActivityConstraints = new GridBagConstraints();
+        recentActivityConstraints.gridx = 0;
+        recentActivityConstraints.gridy = 1;
+        recentActivityConstraints.weightx = 1;
+        recentActivityConstraints.weighty = 1;
+        recentActivityConstraints.fill = GridBagConstraints.HORIZONTAL;
+        recentActivityConstraints.anchor = GridBagConstraints.NORTH;
+        activityArea.add(recentActivityCard, recentActivityConstraints);
+        activityArea.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override
-            public void componentResized(ComponentEvent event) {
+            public void componentResized(java.awt.event.ComponentEvent event) {
                 int width = activityArea.getWidth();
-                if (width <= 0) return;
-                boolean narrow = width < 520;
-                buttonLayout.setRows(narrow ? 2 : 1);
-                buttonLayout.setColumns(narrow ? 2 : 4);
-                int height = narrow ? 150 : 96;
+                int availableHeight = activityArea.getHeight();
+                if (width <= 0 || availableHeight <= 0) return;
+                int buttonAreaHeight = Math.max(80,
+                        availableHeight - recentActivityCard.getPreferredSize().height - 8);
+                int height = Math.min(180, Math.min(
+                        (int) Math.round(width * 0.45), buttonAreaHeight));
                 if (activityButtonGrid.getPreferredSize().height != height) {
                     activityButtonGrid.setPreferredSize(new Dimension(0, height));
                     activityButtonGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
@@ -172,61 +268,43 @@ public class DashboardPanel extends BaseScreen {
 
         add(topBox, BorderLayout.NORTH);
         add(activityArea, BorderLayout.CENTER);
-
-        Timer blinkTimer = new Timer(3600, event -> {
-            if (isShowing()) animateBlink();
-        });
-        blinkTimer.start();
-    }
-
-    private JPanel createStatCard(String title, JLabel valueLabel) {
-        JPanel card = Theme.createRoundedCard(Theme.DEEP_TEAL, 10);
-        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        valueLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 16));
-        valueLabel.setForeground(Theme.WHITE);
-        valueLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JLabel titleLabel = new JLabel(title);
-        titleLabel.setFont(new Font(Theme.UI_FONT, Font.PLAIN, 10));
-        titleLabel.setForeground(Theme.BRIGHT_LIME);
-        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        card.add(valueLabel);
-        card.add(titleLabel);
-        return card;
     }
 
     @Override
     public void refresh() {
-        UserSession session = controller.getSession();
-        UserSession.StudentRecord studentRecord = session.getCurrentStudent();
-        int level = (studentRecord.getXp() / 250) + 1;
-        welcomeLabel.setText("Hi, @" + studentRecord.getName() + " (" + studentRecord.getSection() + ")");
-        xpLabel.setText("Level " + level + " - " + studentRecord.getXp() + " XP");
-        xpBar.setValue(Math.min(2000, studentRecord.getXp()));
-        accuracyLabel.setText(String.format("%.0f%%", studentRecord.getAccuracy()));
-        quizzesLabel.setText(Integer.toString(studentRecord.getCompletedQuizzes()));
-        streakLabel.setText(studentRecord.getDayStreak() + " days");
-
-        studyBuddy.setCharacterType(studentRecord.getBuddyCharacterType());
-        if (studentRecord.getAccuracy() < 60) {
-            buddyBaseExpression = "thinking";
-            studyBuddy.showMessage("Practice one topic slowly and review each wrong answer.");
-        } else if (studentRecord.getCompletedQuizzes() < 3) {
-            buddyBaseExpression = "wave1";
-            studyBuddy.showMessage("Try a quick practice set to build confidence.");
-        } else if (studentRecord.getDayStreak() > 0) {
-            buddyBaseExpression = "excited";
-            studyBuddy.showMessage("Keep your streak alive with a 5-question practice.");
+        UserSession.StudentRecord studentRecord = controller.getSession().getCurrentStudent();
+        Student student = studentRecord.getProgress();
+        int level = student.getLevel();
+        currentWelcomeText = "Hi, @" + studentRecord.getName()
+                + " (" + studentRecord.getSection() + ")";
+        updateWelcomeLabel(welcomePanel.getWidth() < 590);
+        xpLabel.setText("Level " + level + " - " + student.getXP() + " XP");
+        xpBar.setValue(Math.min(2000, student.getXP()));
+        accuracyValueLabel.setText(
+                String.format(java.util.Locale.ROOT, "%.0f%%", student.getOverallAccuracy()));
+        completedQuizzesValueLabel.setText(
+                Integer.toString(student.getQuizzesCompleted()));
+        dayStreakValueLabel.setText(
+                Integer.toString(student.getActiveDayStreak()));
+        studyBuddy.setMascotType(StudyBuddy.MascotType.valueOf(
+                studentRecord.getBuddyCharacterType().toUpperCase(java.util.Locale.ROOT)));
+        List<String> recentActivity = student.getRecentActivity();
+        if (recentActivity.isEmpty()) {
+            recentActivityLabel.setText("Complete a quiz to see your recent activity.");
         } else {
-            buddyBaseExpression = "happy";
-            studyBuddy.showMessage("You are improving - complete one lesson today!");
+            StringBuilder activityText = new StringBuilder("<html>");
+            int visibleItems = Math.min(3, recentActivity.size());
+            for (int index = 0; index < visibleItems; index++) {
+                if (index > 0) activityText.append("<br>");
+                activityText.append(recentActivity.get(index)
+                        .replace("&", "&amp;")
+                        .replace("<", "&lt;")
+                        .replace(">", "&gt;"));
+            }
+            recentActivityLabel.setText(activityText.append("</html>").toString());
         }
-        studyBuddy.setExpression(buddyBaseExpression);
-        updateStudyBuddyButton();
-        List<String> activity = studentRecord.getRecentActivity();
-        recentActivityLabel.setText(activity.isEmpty()
-                ? "Recent activity: No activity yet"
-                : "<html><b>Recent:</b> " + activity.get(0) + "</html>");
 
+        UserSession session = controller.getSession();
         String courseName = session.getDashboardCourse();
         if (courseName == null) {
             continuePanel.setVisible(false);
@@ -244,57 +322,115 @@ public class DashboardPanel extends BaseScreen {
         if (completed >= total) {
             continueTitleLabel.setText("Roadmap Complete: " + courseName + " (" + completed + "/" + total + " lessons)");
             continueCourseButton.setText("VIEW ROADMAP");
+            continueCourseButton.setEnabled(true);
         } else {
             continueTitleLabel.setText("Continue: " + courseName + " (" + completed + "/" + total + " lessons)");
             continueCourseButton.setText("CONTINUE ROADMAP");
+            continueCourseButton.setEnabled(true);
         }
         continueProgress.setMaximum(total);
         continueProgress.setValue(completed);
     }
 
+    public void handleQuizEvent(QuizEvent quizEvent) {
+        switch (quizEvent) {
+            case QUESTION_PRESENTED:
+                studyBuddy.react(StudyBuddy.Reaction.QUESTION_PRESENTED);
+                break;
+            case CHALLENGING_QUESTION:
+                studyBuddy.react(StudyBuddy.Reaction.CHALLENGING_QUESTION);
+                break;
+            case CORRECT_ANSWER:
+                studyBuddy.react(StudyBuddy.Reaction.CORRECT_ANSWER);
+                break;
+            case INCORRECT_ANSWER:
+                studyBuddy.react(StudyBuddy.Reaction.INCORRECT_ANSWER);
+                break;
+            case QUIZ_COMPLETED:
+                studyBuddy.react(StudyBuddy.Reaction.QUIZ_COMPLETED);
+                break;
+            case TIME_EXPIRED:
+                studyBuddy.react(StudyBuddy.Reaction.TIME_EXPIRED);
+                break;
+            default:
+                throw new IllegalArgumentException("Unsupported quiz event: " + quizEvent);
+        }
+    }
+
+    public void setStudyBuddyActive(boolean active) {
+        studyBuddy.setActive(active);
+    }
+
     public void reactStudyBuddyToAnswer(boolean correct) {
-        studyBuddy.reactToAnswer(correct);
-        updateStudyBuddyButton();
+        handleQuizEvent(correct ? QuizEvent.CORRECT_ANSWER : QuizEvent.INCORRECT_ANSWER);
     }
 
     public void reactStudyBuddyToAchievement(String achievementName) {
-        studyBuddy.reactToAchievement(achievementName);
-        animateFrames("bounce1", "bounce2", "excited");
+        studyBuddy.showAchievementCelebration(achievementName);
     }
 
-    private void toggleBuddyCharacter() {
-        String characterType = "male".equals(studyBuddy.getCharacterType()) ? "female" : "male";
-        controller.getSession().setCurrentBuddyCharacterType(characterType);
-        studyBuddy.setCharacterType(characterType);
-        studyBuddy.showMessage("Meet your " + characterType + " StudyBuddy!");
-        animateFrames("wave1", "wave2", buddyBaseExpression);
+    private void updateWelcomeLabel(boolean compactLayout) {
+        int textWidth = compactLayout
+                ? Math.max(220, welcomePanel.getWidth() - 48)
+                : Math.max(145, Math.min(280, welcomePanel.getWidth() - 390));
+        welcomeLabel.setText("<html><div style='width:" + textWidth + "px;'>"
+                + currentWelcomeText.replace("&", "&amp;")
+                        .replace("<", "&lt;")
+                        .replace(">", "&gt;")
+                + "</div></html>");
     }
 
-    private void updateStudyBuddyButton() {
-        studyBuddyButton.setIcon(Theme.loadAssetIcon(studyBuddy.getImagePath(), 32, 32));
-        studyBuddyButton.setText("<html><center><b>StudyBuddy:</b> "
-                + studyBuddy.getMessage() + "</center></html>");
+    private JLabel addStatisticCard(JPanel row, String iconName, String title) {
+        JPanel card = Theme.createRoundedCard(Theme.SOFT_LIME_CARD, 8);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+
+        JLabel icon = new JLabel(Theme.loadNamedIcon(iconName, 18, 18, Theme.DEEP_TEAL));
+        icon.setAlignmentX(Component.CENTER_ALIGNMENT);
+        String displayTitle = "Quizzes Completed".equals(title)
+                ? "Quizzes<br>Completed"
+                : title;
+        JLabel titleLabel = new JLabel(
+                "<html><div style='text-align:center;'>" + displayTitle + "</div></html>",
+                SwingConstants.CENTER);
+        titleLabel.setFont(new Font(Theme.UI_FONT, Font.PLAIN, 11));
+        titleLabel.setForeground(Theme.TEXT_DARK);
+        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel valueLabel = new JLabel("0", SwingConstants.CENTER);
+        valueLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 19));
+        valueLabel.setForeground(Theme.DEEP_TEAL);
+        valueLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        titleLabel.setMinimumSize(new Dimension(0, 0));
+        titleLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        valueLabel.setMinimumSize(new Dimension(0, 0));
+        valueLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+
+        card.add(icon);
+        card.add(Box.createVerticalStrut(2));
+        card.add(titleLabel);
+        card.add(valueLabel);
+        if ("Day Streak".equals(title)) {
+            JPanel calendarAction = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 0));
+            calendarAction.setOpaque(false);
+            JLabel calendarIcon = new JLabel(
+                    Theme.loadNamedIcon("calendar-check", 12, 12, Theme.DEEP_TEAL));
+            JLabel viewCalendarLabel = new JLabel("View Calendar");
+            viewCalendarLabel.setFont(new Font(Theme.UI_FONT, Font.PLAIN, 10));
+            viewCalendarLabel.setForeground(Theme.DEEP_TEAL);
+            calendarAction.add(calendarIcon);
+            calendarAction.add(viewCalendarLabel);
+            card.add(calendarAction);
+        }
+        row.add(card);
+        return valueLabel;
     }
 
-    private void animateBlink() {
-        String expressionToRestore = studyBuddy.getExpression();
-        animateFrames("blink1", "blink2", expressionToRestore);
-    }
-
-    private void animateFrames(String firstFrame, String secondExpression, String restoreExpression) {
-        studyBuddy.setExpression(firstFrame);
-        updateStudyBuddyButton();
-        Timer secondFrame = new Timer(100, event -> {
-            studyBuddy.setExpression(secondExpression);
-            updateStudyBuddyButton();
-        });
-        secondFrame.setRepeats(false);
-        secondFrame.start();
-        Timer restoreFrame = new Timer(220, event -> {
-            studyBuddy.setExpression(restoreExpression);
-            updateStudyBuddyButton();
-        });
-        restoreFrame.setRepeats(false);
-        restoreFrame.start();
+    private void makeClickable(Component component, MouseListener listener) {
+        component.addMouseListener(listener);
+        component.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        if (component instanceof Container) {
+            for (Component child : ((Container) component).getComponents()) {
+                makeClickable(child, listener);
+            }
+        }
     }
 }

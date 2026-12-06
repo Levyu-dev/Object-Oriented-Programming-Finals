@@ -1,9 +1,7 @@
 package App.ui;
 
 import App.controller.ApplicationController;
-import App.model.UserSession;
 import App.model.QuizQuestionBank;
-import App.util.InvalidMenuChoiceException;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
@@ -11,6 +9,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class PracticePanel extends BaseScreen {
+    private final List<JButton> modeButtons = new ArrayList<>();
+    private final JTextField countField = new JTextField("3");
+    private final JComboBox<String> difficultyBox =
+            new JComboBox<>(new String[]{"Easy", "Medium", "Hard"});
+    private final JLabel questionCountLabel = new JLabel();
+    private final JButton startButton = Theme.createPrimaryButton("START PRACTICE");
+    private String selectedTopic;
+
     public PracticePanel(ApplicationController controller) {
         super(controller);
         setLayout(new BorderLayout(10, 10));
@@ -35,23 +41,20 @@ public class PracticePanel extends BaseScreen {
         topicLabel.setHorizontalAlignment(SwingConstants.CENTER);
         topicLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JPanel topicGrid = new JPanel(new GridLayout(3, 2, 15, 10));
+        JPanel topicGrid = new JPanel(new GridLayout(4, 2, 15, 10));
         topicGrid.setBackground(Theme.PALE_LIME);
         topicGrid.setAlignmentX(Component.CENTER_ALIGNMENT);
-        topicGrid.setMaximumSize(new Dimension(620, 150));
-        topicGrid.setPreferredSize(new Dimension(620, 150));
+        topicGrid.setMaximumSize(new Dimension(620, 205));
+        topicGrid.setPreferredSize(new Dimension(620, 205));
 
         List<String> topics = QuizQuestionBank.getQuickPracticeTopics();
         List<JButton> topicButtons = new ArrayList<>();
-        String[] selectedTopicName = {topics.get(0)};
-
-        JLabel questionCountLabel = new JLabel();
+        selectedTopic = topics.get(0);
         questionCountLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 12));
         questionCountLabel.setForeground(Theme.TEXT_DARK);
         questionCountLabel.setHorizontalAlignment(SwingConstants.CENTER);
         questionCountLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JTextField countField = new JTextField("5");
         Theme.styleTextField(countField);
         countField.setHorizontalAlignment(SwingConstants.CENTER);
         Dimension countFieldSize = countField.getPreferredSize();
@@ -63,48 +66,48 @@ public class PracticePanel extends BaseScreen {
         difficultyLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 12));
         difficultyLabel.setForeground(Theme.TEXT_DARK);
         difficultyLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JComboBox<String> difficultyBox =
-                new JComboBox<>(new String[]{"Easy", "Medium", "Hard"});
         Theme.styleComboBox(difficultyBox);
         difficultyBox.setPreferredSize(new Dimension(0, 46));
         difficultyBox.setMinimumSize(new Dimension(0, 46));
         difficultyBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
         difficultyBox.setAlignmentX(Component.CENTER_ALIGNMENT);
-        difficultyBox.addActionListener(event -> {
+        Runnable updatePracticeOptions = () -> {
             String difficulty = (String) difficultyBox.getSelectedItem();
-            int available = QuizQuestionBank.getQuickPracticeQuestionCount(selectedTopicName[0]);
-            int suggested = "Easy".equals(difficulty) ? 3
-                    : "Medium".equals(difficulty) ? 5 : available;
+            int available = QuizQuestionBank.getQuickPracticeQuestionCount(
+                    selectedTopic, difficulty);
+            questionCountLabel.setText(formatQuestionCount(selectedTopic, difficulty));
+            int suggested = available;
+            if ("Easy".equals(difficulty)) {
+                suggested = 3;
+            } else if ("Medium".equals(difficulty)) {
+                suggested = 5;
+            }
             countField.setText(Integer.toString(Math.min(suggested, available)));
-        });
+        };
+        difficultyBox.addActionListener(event -> updatePracticeOptions.run());
 
         for (String topic : topics) {
             JButton topicButton = Theme.createPrimaryButton(topic);
             topicButton.setPreferredSize(new Dimension(0, 42));
             topicButtons.add(topicButton);
-            if (topic.equals(selectedTopicName[0])) {
+            if (topic.equals(selectedTopic)) {
                 topicButton.setBackground(Theme.BRIGHT_LIME);
                 topicButton.setForeground(Theme.TEXT_DARK);
             }
             topicButton.addActionListener(event -> {
-                selectedTopicName[0] = topic;
+                selectedTopic = topic;
                 for (JButton button : topicButtons) {
                     button.setBackground(Theme.DEEP_TEAL);
                     button.setForeground(Theme.WHITE);
                 }
                 topicButton.setBackground(Theme.BRIGHT_LIME);
                 topicButton.setForeground(Theme.TEXT_DARK);
-                questionCountLabel.setText(formatQuestionCount(topic));
-                int available = QuizQuestionBank.getQuickPracticeQuestionCount(topic);
-                String difficulty = (String) difficultyBox.getSelectedItem();
-                int suggested = "Easy".equals(difficulty) ? 3
-                        : "Medium".equals(difficulty) ? 5 : available;
-                countField.setText(Integer.toString(Math.min(suggested, available)));
+                updatePracticeOptions.run();
             });
             topicGrid.add(topicButton);
         }
 
-        questionCountLabel.setText(formatQuestionCount(selectedTopicName[0]));
+        updatePracticeOptions.run();
         int controlHorizontalInset = 12;
         JPanel optionsCard = Theme.createRoundedCard(
                 Theme.SOFT_LIME_CARD, 10);
@@ -129,26 +132,9 @@ public class PracticePanel extends BaseScreen {
         topicGridContainer.setMaximumSize(
                 new Dimension(Integer.MAX_VALUE, topicGridContainer.getPreferredSize().height));
 
-        JButton startPracticeButton = Theme.createPrimaryButton("START PRACTICE");
-        startPracticeButton.setPreferredSize(new Dimension(0, 44));
-        startPracticeButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        startPracticeButton.addActionListener(event -> {
-            try {
-                int questionCount = Integer.parseInt(countField.getText().trim());
-                int maximumQuestionCount =
-                        QuizQuestionBank.getQuickPracticeQuestionCount(selectedTopicName[0]);
-                if (questionCount < 1 || questionCount > maximumQuestionCount) {
-                    throw new InvalidMenuChoiceException(
-                            "Enter a number from 1 to " + maximumQuestionCount + ".");
-                }
-                String difficulty = (String) difficultyBox.getSelectedItem();
-                controller.launchQuickPractice(selectedTopicName[0], questionCount, difficulty);
-            } catch (NumberFormatException numberFormatException) {
-                controller.showError("Please type a valid number!");
-            } catch (InvalidMenuChoiceException invalidChoiceException) {
-                controller.showError(invalidChoiceException.getMessage());
-            }
-        });
+        startButton.setPreferredSize(new Dimension(0, 44));
+        startButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        startButton.addActionListener(event -> startPractice());
 
         JPanel startButtonContainer = new JPanel(new BorderLayout());
         startButtonContainer.setOpaque(false);
@@ -156,7 +142,25 @@ public class PracticePanel extends BaseScreen {
                 new EmptyBorder(0, controlHorizontalInset, 0, controlHorizontalInset));
         startButtonContainer.setAlignmentX(Component.CENTER_ALIGNMENT);
         startButtonContainer.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        startButtonContainer.add(startPracticeButton, BorderLayout.CENTER);
+        startButtonContainer.add(startButton, BorderLayout.CENTER);
+
+        JPanel modeButtonsPanel = new JPanel(new GridLayout(2, 2, 8, 6));
+        modeButtonsPanel.setOpaque(false);
+        modeButtonsPanel.setBorder(new EmptyBorder(0, controlHorizontalInset, 0, controlHorizontalInset));
+        modeButtonsPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 96));
+        String[] modes = {"Practice", "Timed Quiz", "Final Boss", "Party Mode"};
+        for (String mode : modes) {
+            JButton modeButton = Theme.createWhiteButton(mode);
+            modeButtons.add(modeButton);
+            modeButton.addActionListener(event -> startGameMode(mode));
+            modeButtonsPanel.add(modeButton);
+        }
+        highlightMode("Practice");
+
+        JLabel modesLabel = new JLabel("Choose a game mode:");
+        modesLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 13));
+        modesLabel.setForeground(Theme.TEXT_DARK);
+        modesLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         practiceContent.add(header);
         practiceContent.add(Box.createVerticalStrut(10));
@@ -167,6 +171,10 @@ public class PracticePanel extends BaseScreen {
         practiceContent.add(optionsCard);
         practiceContent.add(Box.createVerticalStrut(8));
         practiceContent.add(startButtonContainer);
+        practiceContent.add(Box.createVerticalStrut(12));
+        practiceContent.add(modesLabel);
+        practiceContent.add(Box.createVerticalStrut(6));
+        practiceContent.add(modeButtonsPanel);
         practiceContent.setMaximumSize(new Dimension(700, Integer.MAX_VALUE));
         JPanel centeredContent = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         centeredContent.setOpaque(false);
@@ -174,8 +182,79 @@ public class PracticePanel extends BaseScreen {
         add(centeredContent, BorderLayout.NORTH);
     }
 
-    private String formatQuestionCount(String topic) {
-        return "Questions (1-" + QuizQuestionBank.getQuickPracticeQuestionCount(topic) + "):";
+    public void highlightMode(String mode) {
+        if (!"Practice".equals(mode)
+                && !"Timed Quiz".equals(mode)
+                && !"Final Boss".equals(mode)
+                && !"Party Mode".equals(mode)) {
+            throw new IllegalArgumentException("Unknown game mode: " + mode);
+        }
+        for (JButton button : modeButtons) {
+            boolean selected = mode.equals(button.getText());
+            button.setBackground(selected ? Theme.BRIGHT_LIME : Theme.WHITE);
+            button.setForeground(selected ? Theme.TEXT_DARK : Theme.DEEP_TEAL);
+        }
+    }
+
+    private void startPractice() {
+        int questionCount;
+        try {
+            questionCount = Integer.parseInt(countField.getText().trim());
+        } catch (NumberFormatException exception) {
+            controller.showError("Please type a valid number!");
+            return;
+        }
+        if (questionCount < 1) {
+            controller.showError("Enter a question count of at least 1.");
+            return;
+        }
+
+        String difficulty = (String) difficultyBox.getSelectedItem();
+        int available = QuizQuestionBank.getQuickPracticeQuestionCount(
+                selectedTopic, difficulty);
+        if (questionCount > available) {
+            controller.showError("Enter a number from 1 to " + available + ".");
+            return;
+        }
+        controller.launchQuickPractice(selectedTopic, questionCount, difficulty);
+    }
+
+    private void startGameMode(String mode) {
+        if ("Practice".equals(mode)) {
+            startPractice();
+            return;
+        }
+
+        int questionCount;
+        try {
+            questionCount = Integer.parseInt(countField.getText().trim());
+        } catch (NumberFormatException exception) {
+            controller.showError("Please type a valid number!");
+            return;
+        }
+        if (questionCount < 1) {
+            controller.showError("Enter a question count of at least 1.");
+            return;
+        }
+        int available = QuizQuestionBank.getGameModeQuestionCount();
+        if (questionCount > available) {
+            controller.showError("Enter a number from 1 to " + available + ".");
+            return;
+        }
+
+        if ("Timed Quiz".equals(mode)) {
+            controller.launchTimedQuiz(questionCount);
+        } else if ("Final Boss".equals(mode)) {
+            controller.launchFinalBossQuiz(questionCount);
+        } else if ("Party Mode".equals(mode)) {
+            controller.launchPartyQuiz(questionCount);
+        }
+    }
+
+    private String formatQuestionCount(String topic, String difficulty) {
+        return "Questions (1-"
+                + QuizQuestionBank.getQuickPracticeQuestionCount(topic, difficulty)
+                + " for " + difficulty + "):";
     }
 
     @Override

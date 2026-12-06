@@ -7,8 +7,6 @@ import java.awt.*;
 
 public class SidebarNav extends JPanel {
     private enum NavSymbol {
-        PROFILE,
-        REWARDS,
         MONITOR,
         QUIZ,
         REPORT
@@ -38,17 +36,6 @@ public class SidebarNav extends JPanel {
             g.setColor(Theme.DEEP_TEAL);
             g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             switch (symbol) {
-                case PROFILE:
-                    g.drawOval(x + 8, y + 3, 8, 8);
-                    g.drawArc(x + 4, y + 12, 16, 10, 0, 180);
-                    break;
-                case REWARDS:
-                    int[] starX = {x + 12, x + 14, x + 21, x + 16, x + 17, x + 12,
-                            x + 7, x + 8, x + 3, x + 10};
-                    int[] starY = {y + 2, y + 9, y + 9, y + 13, y + 21, y + 17,
-                            y + 21, y + 13, y + 9, y + 9};
-                    g.fillPolygon(starX, starY, starX.length);
-                    break;
                 case MONITOR:
                     g.drawRoundRect(x + 3, y + 4, 18, 13, 2, 2);
                     g.drawLine(x + 12, y + 17, x + 12, y + 21);
@@ -156,12 +143,12 @@ public class SidebarNav extends JPanel {
             setNavIcon(classroomButton, "assets/icons/classroom.png");
             classroomButton.addActionListener(
                     event -> controller.showStudentScreen("STUDENT_CLASS"));
-            JButton profileButton = createIconButton(
-                    "Student Profile", new NavIcon(NavSymbol.PROFILE));
+            JButton profileButton = Theme.createCircleButton("", "Student Profile");
+            profileButton.setIcon(Theme.loadNamedIcon("badge-check", 24, 24, Theme.DEEP_TEAL));
             profileButton.addActionListener(
                     event -> controller.showStudentScreen("STUDENT_PROFILE"));
-            JButton rewardsButton = createIconButton(
-                    "Rewards", new NavIcon(NavSymbol.REWARDS));
+            JButton rewardsButton = Theme.createCircleButton("", "Rewards & Achievements");
+            rewardsButton.setIcon(Theme.loadNamedIcon("trophy", 24, 24, Theme.DEEP_TEAL));
             rewardsButton.addActionListener(
                     event -> controller.showStudentScreen("STUDENT_REWARDS"));
 

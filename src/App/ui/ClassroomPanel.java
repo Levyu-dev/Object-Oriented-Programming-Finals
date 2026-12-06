@@ -446,13 +446,7 @@ public class ClassroomPanel extends BaseScreen {
         List<UserSession.StudentRecord> students = userSession.getStudentsInSection(sectionName);
         String sortCriterion = (String) leaderboardSortBox.getSelectedItem();
         if ("Completed Quizzes".equals(sortCriterion)) {
-            students.sort((firstStudent, secondStudent) -> {
-                int quizCountOrder = Integer.compare(
-                        secondStudent.getCompletedQuizzes(), firstStudent.getCompletedQuizzes());
-                return quizCountOrder != 0
-                        ? quizCountOrder
-                        : Integer.compare(secondStudent.getXp(), firstStudent.getXp());
-            });
+            sortLeaderboardByCompletedQuizzes(students);
         }
 
         leaderboardModel.setRowCount(0);
@@ -464,6 +458,30 @@ public class ClassroomPanel extends BaseScreen {
                     student.getXp(),
                     student.getCompletedQuizzes()
             });
+        }
+    }
+
+    private void sortLeaderboardByCompletedQuizzes(
+            List<UserSession.StudentRecord> students) {
+        for (int firstIndex = 0; firstIndex < students.size(); firstIndex++) {
+            int bestIndex = firstIndex;
+            for (int nextIndex = firstIndex + 1; nextIndex < students.size(); nextIndex++) {
+                UserSession.StudentRecord nextStudent = students.get(nextIndex);
+                UserSession.StudentRecord bestStudent = students.get(bestIndex);
+                boolean moreQuizzes = nextStudent.getCompletedQuizzes()
+                        > bestStudent.getCompletedQuizzes();
+                boolean sameQuizzesMoreXp = nextStudent.getCompletedQuizzes()
+                        == bestStudent.getCompletedQuizzes()
+                        && nextStudent.getXp() > bestStudent.getXp();
+                if (moreQuizzes || sameQuizzesMoreXp) {
+                    bestIndex = nextIndex;
+                }
+            }
+            if (bestIndex != firstIndex) {
+                UserSession.StudentRecord student = students.get(firstIndex);
+                students.set(firstIndex, students.get(bestIndex));
+                students.set(bestIndex, student);
+            }
         }
     }
 }

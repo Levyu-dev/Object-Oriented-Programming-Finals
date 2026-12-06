@@ -1,16 +1,22 @@
 package App.ui;
 
 import App.controller.ApplicationController;
+import App.model.Student;
 import App.model.UserSession;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.util.List;
+import java.util.Locale;
 
 public class StudentMonitoringPanel extends BaseScreen {
+    private static final String EMPTY_DETAIL_TEXT =
+            "Select a student to view their record.";
+
     private DefaultTableModel model;
     private JComboBox<String> sortBox;
+    private JTable studentTable;
     private JTextArea detailArea;
 
     public StudentMonitoringPanel(ApplicationController controller) {
@@ -32,12 +38,16 @@ public class StudentMonitoringPanel extends BaseScreen {
         model = new DefaultTableModel(new Object[]{"Student", "Level", "XP", "Accuracy", "Quizzes", "Streak"}, 0) {
             @Override public boolean isCellEditable(int row, int col) { return false; }
         };
-        JTable table = new JTable(model);
-        table.setRowHeight(26);
-        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.getSelectionModel().addListSelectionListener(event -> showSelected(table));
+        studentTable = new JTable(model);
+        studentTable.setRowHeight(26);
+        studentTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        studentTable.getSelectionModel().addListSelectionListener(event -> {
+            if (!event.getValueIsAdjusting()) {
+                showSelected();
+            }
+        });
 
-        detailArea = new JTextArea("Select a student to view their record.");
+        detailArea = new JTextArea(EMPTY_DETAIL_TEXT);
         detailArea.setEditable(false);
         detailArea.setBackground(Theme.INPUT_BACKGROUND);
         detailArea.setForeground(Theme.TEXT_DARK);
@@ -48,45 +58,105 @@ public class StudentMonitoringPanel extends BaseScreen {
         detail.setPreferredSize(new Dimension(0, 120));
 
         add(header, BorderLayout.NORTH);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        add(new JScrollPane(studentTable), BorderLayout.CENTER);
         detail.setMaximumSize(new Dimension(Integer.MAX_VALUE, 150));
         detail.setPreferredSize(new Dimension(0, 150));
         add(detail, BorderLayout.SOUTH);
     }
 
-    private void showSelected(JTable table) {
-        int row = table.getSelectedRow();
-        if (row < 0) return;
+    private void showSelected() {
+        int row = studentTable.getSelectedRow();
+        if (row < 0) {
+            detailArea.setText(EMPTY_DETAIL_TEXT);
+            return;
+        }
+
         String name = model.getValueAt(row, 0).toString();
         List<UserSession.StudentRecord> students =
                 controller.getSession().getStudentsInSection(controller.getSession().getCurrentSection());
         for (UserSession.StudentRecord student : students) {
             if (name.equals("@" + student.getName())) {
+                Student progress = student.getProgress();
                 detailArea.setText("Student: @" + student.getName()
                         + "\nSection: " + student.getSection()
-                        + "\nLevel " + student.getLevel() + " | " + student.getXp() + " XP"
-                        + "\nAccuracy: " + String.format("%.1f%%", student.getAccuracy())
-                        + " | Quizzes: " + student.getCompletedQuizzes()
-                        + " | Streak: " + student.getDayStreak() + " days");
+                        + "\nLevel " + progress.getLevel() + " | " + progress.getXP() + " XP"
+                        + "\nAccuracy: " + String.format(
+                                Locale.ROOT, "%.1f%%", progress.getOverallAccuracy())
+                        + " | Quizzes: " + progress.getQuizzesCompleted()
+                        + " | Streak: " + progress.getActiveDayStreak() + " days");
                 return;
             }
         }
+        detailArea.setText(EMPTY_DETAIL_TEXT);
     }
 
     @Override
     public void refresh() {
+        String selectedStudent = null;
+        int selectedRow = studentTable.getSelectedRow();
+        if (selectedRow >= 0) {
+            selectedStudent = model.getValueAt(selectedRow, 0).toString();
+        }
+
         model.setRowCount(0);
+        detailArea.setText(EMPTY_DETAIL_TEXT);
         List<UserSession.StudentRecord> students =
                 controller.getSession().getStudentsInSection(controller.getSession().getCurrentSection());
         String sort = (String) sortBox.getSelectedItem();
-        if ("Accuracy".equals(sort)) students.sort((a,b) -> Double.compare(b.getAccuracy(), a.getAccuracy()));
-        else if ("Completed Quizzes".equals(sort)) students.sort((a,b) -> Integer.compare(b.getCompletedQuizzes(), a.getCompletedQuizzes()));
-        else if ("Name".equals(sort)) students.sort((a,b) -> a.getName().compareToIgnoreCase(b.getName()));
-        else students.sort((a,b) -> Integer.compare(b.getXp(), a.getXp()));
+        sortStudents(students, sort);
         for (UserSession.StudentRecord student : students) {
+            Student progress = student.getProgress();
             model.addRow(new Object[]{"@" + student.getName(), "L" + student.getLevel(),
-                    student.getXp(), String.format("%.1f%%", student.getAccuracy()),
-                    student.getCompletedQuizzes(), student.getDayStreak()});
+                    progress.getXP(), String.format(
+                            Locale.ROOT, "%.1f%%", progress.getOverallAccuracy()),
+                    progress.getQuizzesCompleted(), progress.getActiveDayStreak()});
         }
+
+        if (selectedStudent != null) {
+            for (int row = 0; row < model.getRowCount(); row++) {
+                if (selectedStudent.equals(model.getValueAt(row, 0))) {
+                    studentTable.setRowSelectionInterval(row, row);
+                    break;
+                }
+            }
+        }
+    }
+
+    private void sortStudents(List<UserSession.StudentRecord> students, String sort) {
+        for (int firstIndex = 0; firstIndex < students.size(); firstIndex++) {
+            int bestIndex = firstIndex;
+            for (int nextIndex = firstIndex + 1; nextIndex < students.size(); nextIndex++) {
+                if (compareStudents(
+                        students.get(nextIndex), students.get(bestIndex), sort) < 0) {
+                    bestIndex = nextIndex;
+                }
+            }
+            if (bestIndex != firstIndex) {
+                UserSession.StudentRecord student = students.get(firstIndex);
+                students.set(firstIndex, students.get(bestIndex));
+                students.set(bestIndex, student);
+            }
+        }
+    }
+
+    private int compareStudents(
+            UserSession.StudentRecord first,
+            UserSession.StudentRecord second,
+            String sort) {
+        if ("Accuracy".equals(sort)) {
+            return Double.compare(
+                    second.getProgress().getOverallAccuracy(),
+                    first.getProgress().getOverallAccuracy());
+        }
+        if ("Completed Quizzes".equals(sort)) {
+            return Integer.compare(
+                    second.getProgress().getQuizzesCompleted(),
+                    first.getProgress().getQuizzesCompleted());
+        }
+        if ("Name".equals(sort)) {
+            return first.getName().compareToIgnoreCase(second.getName());
+        }
+        return Integer.compare(
+                second.getProgress().getXP(), first.getProgress().getXP());
     }
 }

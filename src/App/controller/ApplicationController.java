@@ -1,6 +1,6 @@
 package App.controller;
 
-import App.model.CourseCatalog;
+import App.model.QuizEvent;
 import App.model.QuizQuestionBank;
 import App.model.UserSession;
 import App.util.InvalidMenuChoiceException;
@@ -34,6 +34,7 @@ public class ApplicationController extends JFrame {
 
     private UserSession userSession = new UserSession();
     private DashboardPanel studentDashboardPanel;
+    private PracticePanel studentPracticePanel;
     private CoursePanel studentCoursePanel;
     private ClassroomPanel studentClassroomPanel;
     private QuizPlayPanel quizPlayPanel;
@@ -80,8 +81,22 @@ public class ApplicationController extends JFrame {
         setTitle("Learn to Code");
 
         Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
-        int width = screen.width >= 1200 ? 900 : screen.width >= 800 ? 760 : Math.min(430, screen.width);
-        int height = screen.height >= 900 ? 780 : screen.height >= 700 ? 720 : Math.min(780, screen.height);
+        int width;
+        if (screen.width >= 1200) {
+            width = 900;
+        } else if (screen.width >= 800) {
+            width = 760;
+        } else {
+            width = Math.min(430, screen.width);
+        }
+        int height;
+        if (screen.height >= 900) {
+            height = 780;
+        } else if (screen.height >= 700) {
+            height = 720;
+        } else {
+            height = Math.min(780, screen.height);
+        }
         setSize(width, height);
         setMinimumSize(new Dimension(360, 600));
         setResizable(true);
@@ -98,7 +113,8 @@ public class ApplicationController extends JFrame {
         studentRewardsPanel = new RewardsPanel(this);
 
         studentScreenContainer.add(studentDashboardPanel, "STUDENT_DASH");
-        studentScreenContainer.add(new PracticePanel(this), "PRACTICE");
+        studentPracticePanel = new PracticePanel(this);
+        studentScreenContainer.add(studentPracticePanel, "PRACTICE");
         studentScreenContainer.add(studentCoursePanel, "COURSES");
         studentScreenContainer.add(studentClassroomPanel, "STUDENT_CLASS");
         studentScreenContainer.add(studentProfilePanel, "STUDENT_PROFILE");
@@ -215,6 +231,8 @@ public class ApplicationController extends JFrame {
         if (confirmationResult != JOptionPane.YES_OPTION) {
             return;
         }
+        studentDashboardPanel.setStudyBuddyActive(false);
+        studentRewardsPanel.setStudyBuddyActive(false);
         userSession.logout();
         rootScreenLayout.show(rootScreenContainer, "WELCOME");
     }
@@ -225,6 +243,10 @@ public class ApplicationController extends JFrame {
 
     public void reactStudyBuddyToAnswer(boolean correct) {
         studentDashboardPanel.reactStudyBuddyToAnswer(correct);
+    }
+
+    public void reactStudyBuddyToEvent(QuizEvent event) {
+        studentDashboardPanel.handleQuizEvent(event);
     }
 
     public void reactStudyBuddyToAchievement(String achievementName) {
@@ -248,7 +270,8 @@ public class ApplicationController extends JFrame {
 
     public void launchQuickPractice(String topic, int questionCount, String difficulty) {
         if (!requireStudentSession()) return;
-        int availableQuestions = QuizQuestionBank.getQuickPracticeQuestionCount(topic);
+        int availableQuestions = QuizQuestionBank.getQuickPracticeQuestionCount(
+                topic, difficulty);
         if (questionCount < 1 || questionCount > availableQuestions) {
             showError("Choose between 1 and " + availableQuestions + " questions.");
             return;
@@ -275,6 +298,12 @@ public class ApplicationController extends JFrame {
         showStudentScreen("QUIZ_PLAY");
     }
 
+    public void showPracticeWithMode(String mode) {
+        if (!requireStudentSession()) return;
+        studentPracticePanel.highlightMode(mode);
+        showStudentScreen("PRACTICE");
+    }
+
     public void launchTeacherQuiz(UserSession.TeacherQuiz quiz) {
         if (!requireStudentSession()) return;
         quizPlayPanel.startTeacherQuiz(quiz);
@@ -288,6 +317,8 @@ public class ApplicationController extends JFrame {
         studentClassroomPanel.refresh();
         studentProfilePanel.refresh();
         studentRewardsPanel.refresh();
+        studentDashboardPanel.setStudyBuddyActive("STUDENT_DASH".equals(screenName));
+        studentRewardsPanel.setStudyBuddyActive("STUDENT_REWARDS".equals(screenName));
         rootScreenLayout.show(rootScreenContainer, "STUDENT_APP");
         studentScreenLayout.show(studentScreenContainer, screenName);
     }

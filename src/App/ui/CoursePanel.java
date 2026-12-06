@@ -121,12 +121,20 @@ public class CoursePanel extends BaseScreen {
             lessonDetails.add(title, BorderLayout.NORTH);
             lessonDetails.add(summary, BorderLayout.CENTER);
 
-            String lessonButtonText = isLessonComplete ? "REVIEW" : isLessonAvailable
-                    ? (hasStartedRoadmap ? "STUDY LESSON" : "START ROADMAP") : "LOCKED";
+            String lessonButtonText;
+            if (isLessonComplete) {
+                lessonButtonText = "REVIEW";
+            } else if (!isLessonAvailable) {
+                lessonButtonText = "LOCKED";
+            } else if (hasStartedRoadmap) {
+                lessonButtonText = "STUDY LESSON";
+            } else {
+                lessonButtonText = "START ROADMAP";
+            }
             JButton lessonButton = Theme.createPrimaryButton(lessonButtonText);
             lessonButton.setEnabled(isLessonAvailable);
-            lessonButton.setPreferredSize(new Dimension(110, 38));
-            lessonButton.setMinimumSize(new Dimension(110, 38));
+            lessonButton.setPreferredSize(new Dimension(150, 38));
+            lessonButton.setMinimumSize(new Dimension(145, 38));
             lessonButton.addActionListener(
                     event -> openLesson(selectedLessonIndex, lesson));
 
