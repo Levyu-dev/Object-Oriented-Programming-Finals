@@ -57,7 +57,21 @@ public class TimedQuiz extends Quiz {
                 break;
             }
 
-            boolean correct = question.askQuestions(input);
+            question.showQuestions();
+            System.out.print("Enter your answer: ");
+            String answer = input.nextLine().trim();
+            if (getElapsedSeconds() >= timeLimitSeconds) {
+                timeExpired = true;
+                System.out.println("\nTime is up! That answer was too late to count.");
+                break;
+            }
+            boolean correct = question.isCorrectAnswer(answer);
+            if (correct) {
+                System.out.println("Correct!");
+            } else {
+                System.out.println("Incorrect!");
+                System.out.println("Correct answer: " + question.getCorrectAnswer());
+            }
             recordResult(correct);
         }
 

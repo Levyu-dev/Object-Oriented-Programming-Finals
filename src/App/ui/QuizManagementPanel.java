@@ -87,7 +87,9 @@ public class QuizManagementPanel extends BaseScreen {
         if (label == null) return null;
         for (UserSession.TeacherQuiz quiz :
                 controller.getSession().getTeacherQuizzes(controller.getSession().getCurrentSection())) {
-            if (label.startsWith(quiz.getTitle() + " (")) return quiz;
+            String expectedLabel = quiz.getTitle() + " (" + quiz.getQuestions().size()
+                    + " Questions) [" + getDisplayStatus(quiz) + "]";
+            if (label.equals(expectedLabel)) return quiz;
         }
         return null;
     }
@@ -135,6 +137,8 @@ public class QuizManagementPanel extends BaseScreen {
         timeLimitField = new JTextField();
         passingScoreField = new JTextField();
         retakesField = new JTextField();
+        deadlineField.setToolTipText(
+                "Optional: YYYY-MM-DD or YYYY-MM-DDTHH:MM. Leave blank for no deadline.");
         JPanel fields = new JPanel(new GridLayout(4, 2, 6, 3));
         fields.add(new JLabel("Deadline"));
         fields.add(deadlineField);
@@ -184,6 +188,8 @@ public class QuizManagementPanel extends BaseScreen {
             controller.showAlert("Quiz settings saved.");
         } catch (NumberFormatException exception) {
             controller.showError("Time limit, passing score, and retakes must be numbers.");
+        } catch (IllegalArgumentException exception) {
+            controller.showError(exception.getMessage());
         }
     }
 
@@ -207,6 +213,9 @@ public class QuizManagementPanel extends BaseScreen {
                 title, quiz.getQuestions())) {
             refresh();
             controller.showAlert("Quiz title updated.");
+        } else {
+            controller.showError(
+                    "Could not update the quiz. Another quiz may already use that title and question count.");
         }
     }
 

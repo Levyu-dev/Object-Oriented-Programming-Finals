@@ -1,6 +1,7 @@
 package App.model;
 
 import Mascot.Reward;
+import Quiz.QuizSettings;
 import javax.swing.DefaultListModel;
 import java.io.File;
 import java.io.FileInputStream;
@@ -9,6 +10,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -107,11 +110,46 @@ public class UserSession {
         public int getPassingScore() { return passingScore; }
         public int getRetakes() { return retakes; }
         public void setSettings(String deadline, int timeLimitMinutes, int passingScore, int retakes) {
-            this.deadline = deadline == null || deadline.trim().isEmpty()
+            if (timeLimitMinutes < 1 || timeLimitMinutes > Integer.MAX_VALUE / 60
+                    || passingScore < 0 || passingScore > 100 || retakes < 0) {
+                throw new IllegalArgumentException("Invalid quiz settings.");
+            }
+            String savedDeadline = deadline == null || deadline.trim().isEmpty()
                     ? "No deadline" : deadline.trim();
-            this.timeLimitMinutes = Math.max(1, timeLimitMinutes);
-            this.passingScore = Math.max(0, Math.min(100, passingScore));
-            this.retakes = Math.max(0, retakes);
+            parseDeadline(savedDeadline);
+            this.deadline = savedDeadline;
+            this.timeLimitMinutes = timeLimitMinutes;
+            this.passingScore = passingScore;
+            this.retakes = retakes;
+        }
+
+        public QuizSettings createQuizSettings() {
+            int maximumAttempts = retakes == Integer.MAX_VALUE
+                    ? Integer.MAX_VALUE : retakes + 1;
+            return new QuizSettings(
+                    timeLimitMinutes * 60,
+                    passingScore,
+                    maximumAttempts,
+                    parseDeadline(deadline));
+        }
+
+        private LocalDateTime parseDeadline(String value) {
+            if (value == null || value.trim().isEmpty()
+                    || "No deadline".equalsIgnoreCase(value.trim())) {
+                return null;
+            }
+            String trimmedDeadline = value.trim();
+            try {
+                return LocalDateTime.parse(trimmedDeadline);
+            } catch (DateTimeParseException dateTimeException) {
+                try {
+                    return LocalDate.parse(trimmedDeadline).atTime(LocalTime.MAX);
+                } catch (DateTimeParseException dateException) {
+                    throw new IllegalArgumentException(
+                            "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM for the deadline.",
+                            dateException);
+                }
+            }
         }
     }
 
@@ -665,17 +703,21 @@ public class UserSession {
                             courseProgressProperties.getProperty(propertyKey));
                     courseProgress.put(propertyKey, completedLessonCount);
                     if (completedLessonCount > 0) startedCourses.add(propertyKey);
-                } catch (NumberFormatException ignored) {
+                } catch (NumberFormatException numberFormatException) {
+                    throw new IllegalStateException(
+                            "Saved course progress contains an invalid lesson count.",
+                            numberFormatException);
                 }
             }
-        } catch (IOException ignored) {
+        } catch (IOException ioException) {
+            throw new IllegalStateException("Unable to load saved course progress.", ioException);
         }
     }
 
     private void saveCourseProgress() {
         File parent = progressFile.getParentFile();
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
-            return;
+            throw new IllegalStateException("Unable to create the course progress directory.");
         }
         Properties courseProgressProperties = new Properties();
         for (Map.Entry<String, Integer> progressEntry : courseProgress.entrySet()) {
@@ -687,7 +729,8 @@ public class UserSession {
         }
         try (FileOutputStream outputStream = new FileOutputStream(progressFile)) {
             courseProgressProperties.store(outputStream, "Learn to Code course progress");
-        } catch (IOException ignored) {
+        } catch (IOException ioException) {
+            throw new IllegalStateException("Unable to save course progress.", ioException);
         }
     }
 
@@ -740,6 +783,9 @@ public class UserSession {
                 || questions == null || questions.isEmpty()) return false;
         Map<String, TeacherQuiz> quizzes = teacherQuizzes.get(section.trim().toUpperCase());
         if (quizzes == null || !quizzes.containsValue(quiz)) return false;
+        String updatedLabel = title.trim() + " (" + questions.size() + " Questions)";
+        TeacherQuiz existingQuiz = quizzes.get(updatedLabel);
+        if (existingQuiz != null && existingQuiz != quiz) return false;
         quizzes.remove(quiz.getAssignmentLabel());
         quiz.setTitle(title.trim());
         quiz.setQuestions(questions);

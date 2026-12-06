@@ -144,23 +144,34 @@ public class PracticePanel extends BaseScreen {
         startButtonContainer.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         startButtonContainer.add(startButton, BorderLayout.CENTER);
 
-        JPanel modeButtonsPanel = new JPanel(new GridLayout(2, 2, 8, 6));
-        modeButtonsPanel.setOpaque(false);
-        modeButtonsPanel.setBorder(new EmptyBorder(0, controlHorizontalInset, 0, controlHorizontalInset));
-        modeButtonsPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 96));
+        JPanel gameModesSection = new JPanel();
+        gameModesSection.setOpaque(false);
+        gameModesSection.setLayout(new BoxLayout(gameModesSection, BoxLayout.Y_AXIS));
+        gameModesSection.setAlignmentX(Component.CENTER_ALIGNMENT);
+        gameModesSection.setMaximumSize(new Dimension(Integer.MAX_VALUE, 224));
+        JLabel modesLabel = new JLabel("GAME MODES", SwingConstants.CENTER);
+        modesLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 13));
+        modesLabel.setForeground(Theme.TEXT_DARK);
+        modesLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JPanel modeButtonsPanel = new JPanel(new GridLayout(2, 2, 8, 8));
+        modeButtonsPanel.setBackground(Theme.PALE_LIME);
+        modeButtonsPanel.setPreferredSize(new Dimension(0, 200));
+        modeButtonsPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 200));
         String[] modes = {"Practice", "Timed Quiz", "Final Boss", "Party Mode"};
+        String[] descriptions = {"Own pace", "Beat clock", "Big test", "With friends"};
         for (String mode : modes) {
-            JButton modeButton = Theme.createWhiteButton(mode);
+            int modeIndex = modeButtons.size();
+            JButton modeButton = Theme.createPrimaryButton(
+                    "<html><center><b>" + mode + "</b><br><small>"
+                            + descriptions[modeIndex] + "</small></center></html>");
             modeButtons.add(modeButton);
             modeButton.addActionListener(event -> startGameMode(mode));
             modeButtonsPanel.add(modeButton);
         }
         highlightMode("Practice");
-
-        JLabel modesLabel = new JLabel("Choose a game mode:");
-        modesLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 13));
-        modesLabel.setForeground(Theme.TEXT_DARK);
-        modesLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        gameModesSection.add(modesLabel);
+        gameModesSection.add(Box.createVerticalStrut(6));
+        gameModesSection.add(modeButtonsPanel);
 
         practiceContent.add(header);
         practiceContent.add(Box.createVerticalStrut(10));
@@ -172,9 +183,7 @@ public class PracticePanel extends BaseScreen {
         practiceContent.add(Box.createVerticalStrut(8));
         practiceContent.add(startButtonContainer);
         practiceContent.add(Box.createVerticalStrut(12));
-        practiceContent.add(modesLabel);
-        practiceContent.add(Box.createVerticalStrut(6));
-        practiceContent.add(modeButtonsPanel);
+        practiceContent.add(gameModesSection);
         practiceContent.setMaximumSize(new Dimension(700, Integer.MAX_VALUE));
         JPanel centeredContent = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         centeredContent.setOpaque(false);
@@ -190,9 +199,8 @@ public class PracticePanel extends BaseScreen {
             throw new IllegalArgumentException("Unknown game mode: " + mode);
         }
         for (JButton button : modeButtons) {
-            boolean selected = mode.equals(button.getText());
-            button.setBackground(selected ? Theme.BRIGHT_LIME : Theme.WHITE);
-            button.setForeground(selected ? Theme.TEXT_DARK : Theme.DEEP_TEAL);
+            button.setBackground(Theme.DEEP_TEAL);
+            button.setForeground(Theme.WHITE);
         }
     }
 

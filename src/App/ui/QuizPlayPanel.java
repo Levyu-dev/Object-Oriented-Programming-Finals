@@ -13,6 +13,7 @@ import Quiz.Questions;
 import Quiz.Quiz;
 import Quiz.QuizGenerator;
 import Quiz.QuizResult;
+import Quiz.QuizSettings;
 import Quiz.TimedQuiz;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -48,6 +49,7 @@ public class QuizPlayPanel extends BaseScreen {
     private QuizMode quizMode = QuizMode.STANDARD;
     private javax.swing.Timer timedQuizTimer;
     private int secondsRemaining;
+    private String countdownTitle = "";
     private final String[] partyPlayerNames = {"You", "Jumana", "Iyce"};
     private String activeQuickPracticeTopic = "";
     private String activeQuickPracticeDifficulty = "Medium";
@@ -175,18 +177,7 @@ public class QuizPlayPanel extends BaseScreen {
         if (!startSelectedGameQuestions(activeTimedQuiz, questionCount)) {
             return;
         }
-        badgeLabel.setText("TIMED QUIZ - 60 seconds");
-        timedQuizTimer = new javax.swing.Timer(1000, timerEvent -> {
-            secondsRemaining--;
-            if (secondsRemaining <= 0) {
-                timedQuizTimer.stop();
-                activeTimedQuiz.markTimeExpired();
-                finishQuiz("Time is up!", QuizEvent.TIME_EXPIRED);
-            } else {
-                badgeLabel.setText("TIMED QUIZ - " + secondsRemaining + " seconds");
-            }
-        });
-        timedQuizTimer.start();
+        startCountdown(secondsRemaining, "TIMED QUIZ");
     }
 
     public void startFinalBossQuiz(int questionCount) {
@@ -228,6 +219,22 @@ public class QuizPlayPanel extends BaseScreen {
     }
 
     public void startTeacherQuiz(UserSession.TeacherQuiz quiz) {
+        if (quiz == null) {
+            controller.showError("This quiz is unavailable.");
+            return;
+        }
+        QuizSettings settings;
+        try {
+            settings = quiz.createQuizSettings();
+            settings.checkCanStart(quiz.getAttempts());
+        } catch (InvalidQuizSubmissionException exception) {
+            controller.showError(exception.getMessage());
+            return;
+        } catch (IllegalArgumentException exception) {
+            controller.showError(exception.getMessage());
+            return;
+        }
+
         quizMode = QuizMode.STANDARD;
         activeQuickPracticeTopic = "";
         activeTeacherQuiz = quiz;
@@ -251,7 +258,31 @@ public class QuizPlayPanel extends BaseScreen {
             }
         }
         lastQuestionCount = teacherQuestions.size();
-        startQuizWithBackend(new Quiz(quiz.getTitle()), teacherQuestions);
+        if (startQuizWithBackend(new Quiz(quiz.getTitle(), settings), teacherQuestions)) {
+            startCountdown(settings.getTimeLimitSeconds(), quiz.getTitle());
+        }
+    }
+
+    private void startCountdown(int timeLimitSeconds, String title) {
+        if (timedQuizTimer != null) {
+            timedQuizTimer.stop();
+        }
+        secondsRemaining = timeLimitSeconds;
+        countdownTitle = title;
+        badgeLabel.setText(countdownTitle + " - " + secondsRemaining + " seconds");
+        timedQuizTimer = new javax.swing.Timer(1000, timerEvent -> {
+            secondsRemaining--;
+            if (secondsRemaining <= 0) {
+                timedQuizTimer.stop();
+                if (activeTimedQuiz != null) {
+                    activeTimedQuiz.markTimeExpired();
+                }
+                finishQuiz("Time is up!", QuizEvent.TIME_EXPIRED);
+            } else {
+                badgeLabel.setText(countdownTitle + " - " + secondsRemaining + " seconds");
+            }
+        });
+        timedQuizTimer.start();
     }
 
     private boolean startQuizWithBackend(Quiz quiz, List<Questions> selectedQuestions) {
@@ -429,8 +460,8 @@ public class QuizPlayPanel extends BaseScreen {
                         ? "QUICK PRACTICE - " + activeQuickPracticeTopic
                                 + " (" + activeQuickPracticeDifficulty + ")"
                 : "OOP QUIZ";
-        if (quizMode == QuizMode.TIMED) {
-            badgeLabel.setText(quizModeLabel + " - " + secondsRemaining + " seconds");
+        if (timedQuizTimer != null && timedQuizTimer.isRunning()) {
+            badgeLabel.setText(countdownTitle + " - " + secondsRemaining + " seconds");
         } else if (quizMode == QuizMode.FINAL_BOSS) {
             badgeLabel.setText(quizModeLabel + " - Boss "
                     + activeFinalBoss.getBossHealth() + " HP / You "
@@ -584,10 +615,10 @@ public class QuizPlayPanel extends BaseScreen {
                 : controller.getSession().recordQuizCompletion(
                         getProgressTopic(), result.getXpEarned(),
                         result.getCorrect(), result.getAnswered());
-        if (activeTeacherQuiz != null && result.getAnswered() > 0) {
+        if (activeTeacherQuiz != null) {
             controller.getSession().recordTeacherQuizAttempt(
                     controller.getSession().getCurrentSection(),
-                    activeTeacherQuiz, result.getCorrect(), result.getAnswered());
+                    activeTeacherQuiz, result.getCorrect(), result.getTotalQuestions());
         }
         StringBuilder completionMessage = new StringBuilder(resultMessage)
                 .append("\nMode: ").append(result.getModeName())
