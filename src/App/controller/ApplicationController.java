@@ -5,7 +5,6 @@ import App.model.QuizQuestionBank;
 import App.model.UserSession;
 import App.util.InvalidMenuChoiceException;
 import App.ui.ClassroomPanel;
-import App.ui.AlgorithmBenchmarkPanel;
 import App.ui.CoursePanel;
 import App.ui.DashboardPanel;
 import App.ui.PracticePanel;
@@ -13,9 +12,15 @@ import App.ui.QuizPlayPanel;
 import App.ui.SidebarNav;
 import App.ui.TeacherDashboardPanel;
 import App.ui.Theme;
+import App.ui.ProfilePanel;
+import App.ui.RewardsPanel;
+import App.ui.StudentMonitoringPanel;
+import App.ui.QuizManagementPanel;
+import App.ui.QuizReportsPanel;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.geom.RoundRectangle2D;
 
 public class ApplicationController extends JFrame {
     private CardLayout rootScreenLayout = new CardLayout();
@@ -34,7 +39,11 @@ public class ApplicationController extends JFrame {
     private QuizPlayPanel quizPlayPanel;
     private TeacherDashboardPanel teacherDashboardPanel;
     private ClassroomPanel teacherClassroomPanel;
-    private AlgorithmBenchmarkPanel teacherBenchmarkPanel;
+    private ProfilePanel studentProfilePanel;
+    private RewardsPanel studentRewardsPanel;
+    private StudentMonitoringPanel studentMonitoringPanel;
+    private QuizManagementPanel quizManagementPanel;
+    private QuizReportsPanel quizReportsPanel;
 
     private static class ResponsiveContentPanel extends JPanel implements Scrollable {
         private ResponsiveContentPanel(LayoutManager layout) {
@@ -85,21 +94,29 @@ public class ApplicationController extends JFrame {
         studentCoursePanel = new CoursePanel(this);
         studentClassroomPanel = new ClassroomPanel(this, false);
         quizPlayPanel = new QuizPlayPanel(this);
+        studentProfilePanel = new ProfilePanel(this);
+        studentRewardsPanel = new RewardsPanel(this);
 
         studentScreenContainer.add(studentDashboardPanel, "STUDENT_DASH");
         studentScreenContainer.add(new PracticePanel(this), "PRACTICE");
         studentScreenContainer.add(studentCoursePanel, "COURSES");
         studentScreenContainer.add(studentClassroomPanel, "STUDENT_CLASS");
+        studentScreenContainer.add(studentProfilePanel, "STUDENT_PROFILE");
+        studentScreenContainer.add(studentRewardsPanel, "STUDENT_REWARDS");
         studentScreenContainer.add(quizPlayPanel, "QUIZ_PLAY");
         rootScreenContainer.add(
                 buildMobileShell(new SidebarNav(this, false), studentScreenContainer), "STUDENT_APP");
 
         teacherDashboardPanel = new TeacherDashboardPanel(this);
         teacherClassroomPanel = new ClassroomPanel(this, true);
-        teacherBenchmarkPanel = new AlgorithmBenchmarkPanel(this);
+        studentMonitoringPanel = new StudentMonitoringPanel(this);
+        quizManagementPanel = new QuizManagementPanel(this);
+        quizReportsPanel = new QuizReportsPanel(this);
         teacherScreenContainer.add(teacherDashboardPanel, "TEACHER_DASH");
         teacherScreenContainer.add(teacherClassroomPanel, "TEACHER_CLASS");
-        teacherScreenContainer.add(teacherBenchmarkPanel, "TEACHER_BENCHMARK");
+        teacherScreenContainer.add(studentMonitoringPanel, "STUDENT_MONITOR");
+        teacherScreenContainer.add(quizManagementPanel, "QUIZ_MANAGE");
+        teacherScreenContainer.add(quizReportsPanel, "QUIZ_REPORTS");
         rootScreenContainer.add(
                 buildMobileShell(new SidebarNav(this, true), teacherScreenContainer), "TEACHER_APP");
 
@@ -206,6 +223,14 @@ public class ApplicationController extends JFrame {
         return userSession;
     }
 
+    public void reactStudyBuddyToAnswer(boolean correct) {
+        studentDashboardPanel.reactStudyBuddyToAnswer(correct);
+    }
+
+    public void reactStudyBuddyToAchievement(String achievementName) {
+        studentDashboardPanel.reactStudyBuddyToAchievement(achievementName);
+    }
+
     public void resetAllDemoData() {
         userSession.resetAllDemoData();
         teacherClassroomPanel.clearDraftQuiz();
@@ -218,13 +243,17 @@ public class ApplicationController extends JFrame {
     }
 
     public void launchQuickPractice(String topic, int questionCount) {
+        launchQuickPractice(topic, questionCount, "Medium");
+    }
+
+    public void launchQuickPractice(String topic, int questionCount, String difficulty) {
         if (!requireStudentSession()) return;
         int availableQuestions = QuizQuestionBank.getQuickPracticeQuestionCount(topic);
         if (questionCount < 1 || questionCount > availableQuestions) {
             showError("Choose between 1 and " + availableQuestions + " questions.");
             return;
         }
-        quizPlayPanel.startQuickPractice(topic, questionCount);
+        quizPlayPanel.startQuickPractice(topic, questionCount, difficulty);
         showStudentScreen("QUIZ_PLAY");
     }
 
@@ -257,6 +286,8 @@ public class ApplicationController extends JFrame {
         studentDashboardPanel.refresh();
         studentCoursePanel.refresh();
         studentClassroomPanel.refresh();
+        studentProfilePanel.refresh();
+        studentRewardsPanel.refresh();
         rootScreenLayout.show(rootScreenContainer, "STUDENT_APP");
         studentScreenLayout.show(studentScreenContainer, screenName);
     }
@@ -264,9 +295,9 @@ public class ApplicationController extends JFrame {
     public void showTeacherScreen(String screenName) {
         teacherDashboardPanel.refresh();
         teacherClassroomPanel.refresh();
-        if ("TEACHER_BENCHMARK".equals(screenName)) {
-            teacherBenchmarkPanel.refresh();
-        }
+        studentMonitoringPanel.refresh();
+        quizManagementPanel.refresh();
+        quizReportsPanel.refresh();
         rootScreenLayout.show(rootScreenContainer, "TEACHER_APP");
         teacherScreenLayout.show(teacherScreenContainer, screenName);
     }
@@ -275,17 +306,24 @@ public class ApplicationController extends JFrame {
         JPanel panel = new JPanel();
         panel.setBackground(Theme.PALE_LIME);
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-        panel.setBorder(new EmptyBorder(75, 35, 75, 35));
+        panel.setBorder(new EmptyBorder(52, 35, 36, 35));
 
-        JPanel logoBox = Theme.createRoundedCard(Theme.DEEP_TEAL, 0);
-        logoBox.setPreferredSize(new Dimension(75, 75));
-        logoBox.setMaximumSize(new Dimension(75, 75));
-        logoBox.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel title = new JLabel("Learn to Code.");
-        title.setFont(new Font(Theme.UI_FONT, Font.BOLD, 34));
-        title.setForeground(Theme.TEXT_DARK);
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel codeDigoLogo = new JLabel(Theme.loadAssetIcon("assets/logo/logo&name.png", 75, 75)) {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D graphics2D = (Graphics2D) graphics.create();
+                graphics2D.setRenderingHint(
+                        RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                graphics2D.clip(new RoundRectangle2D.Float(
+                        0, 0, getWidth(), getHeight(), 14, 14));
+                super.paintComponent(graphics2D);
+                graphics2D.dispose();
+            }
+        };
+        codeDigoLogo.setOpaque(false);
+        codeDigoLogo.setAlignmentX(Component.CENTER_ALIGNMENT);
+        codeDigoLogo.setPreferredSize(new Dimension(75, 75));
+        codeDigoLogo.setMaximumSize(new Dimension(75, 75));
 
         JLabel subtitle = new JLabel("Your coding journey starts here");
         subtitle.setFont(new Font(Theme.UI_FONT, Font.PLAIN, 14));
@@ -339,10 +377,8 @@ public class ApplicationController extends JFrame {
         signInButtons.add(studentSignInButton);
         signInButtons.add(teacherSignInButton);
 
-        panel.add(logoBox);
-        panel.add(Box.createVerticalStrut(18));
-        panel.add(title);
-        panel.add(Box.createVerticalStrut(6));
+        panel.add(codeDigoLogo);
+        panel.add(Box.createVerticalStrut(8));
         panel.add(subtitle);
         panel.add(Box.createVerticalStrut(22));
         panel.add(signInForm);

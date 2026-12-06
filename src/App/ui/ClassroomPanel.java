@@ -4,6 +4,7 @@ import App.controller.ApplicationController;
 import App.model.UserSession;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,7 +13,8 @@ public class ClassroomPanel extends BaseScreen {
     private final boolean teacherMode;
     private JLabel titleLabel;
     private JList<String> assignmentList;
-    private JTextArea leaderboardArea;
+    private JTable leaderboardTable;
+    private DefaultTableModel leaderboardModel;
     private JComboBox<String> leaderboardSortBox;
     private JTextField quizTitleField;
     private DefaultListModel<String> draftQuestionModel;
@@ -23,19 +25,20 @@ public class ClassroomPanel extends BaseScreen {
         super(controller);
         this.teacherMode = teacherMode;
 
-        setLayout(new BorderLayout(10, 10));
+        setLayout(new BorderLayout(8, 8));
         setBackground(Theme.PALE_LIME);
-        setBorder(new EmptyBorder(14, 16, 14, 16));
+        setBorder(new EmptyBorder(12, 16, 24, 16));
 
         titleLabel = new JLabel("Classroom");
         titleLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 18));
         titleLabel.setForeground(Theme.TEXT_DARK);
+        titleLabel.setBorder(new EmptyBorder(0, 2, 8, 2));
 
-        JPanel classroomSections = new JPanel(new GridLayout(2, 1, 0, 12));
+        JPanel classroomSections = new JPanel(new GridBagLayout());
         classroomSections.setBackground(Theme.PALE_LIME);
 
-        JPanel activitiesCard = Theme.createRoundedCard(Theme.SOFT_LIME_CARD, 12);
-        activitiesCard.setLayout(new BorderLayout(6, 6));
+        JPanel activitiesCard = Theme.createRoundedCard(Theme.SOFT_LIME_CARD, 8);
+        activitiesCard.setLayout(new BorderLayout(6, 4));
 
         JLabel activitiesTitleLabel = new JLabel("Section Activities");
         activitiesTitleLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 14));
@@ -49,19 +52,22 @@ public class ClassroomPanel extends BaseScreen {
         assignmentList.setForeground(Theme.TEXT_DARK);
         assignmentList.setSelectionBackground(Theme.BRIGHT_LIME);
         assignmentList.setSelectionForeground(Theme.TEXT_DARK);
+        assignmentList.setVisibleRowCount(3);
 
         JScrollPane listScroll = new JScrollPane(assignmentList);
         listScroll.setBorder(BorderFactory.createLineBorder(new Color(0, 84, 95, 60)));
+        listScroll.setPreferredSize(new Dimension(0, 78));
+        listScroll.setMinimumSize(new Dimension(0, 48));
         activitiesCard.add(listScroll, BorderLayout.CENTER);
 
         if (teacherMode) {
             JButton deleteActivityButton = Theme.createWhiteButton("DELETE SELECTED ACTIVITY");
-            deleteActivityButton.setPreferredSize(new Dimension(0, 34));
+            deleteActivityButton.setPreferredSize(new Dimension(0, 32));
             deleteActivityButton.addActionListener(event -> deleteSelectedActivity());
             activitiesCard.add(deleteActivityButton, BorderLayout.SOUTH);
         } else {
             JButton startActivityButton = Theme.createPrimaryButton("Start Selected Activity");
-            startActivityButton.setPreferredSize(new Dimension(0, 38));
+            startActivityButton.setPreferredSize(new Dimension(0, 34));
             startActivityButton.addActionListener(event -> {
                 String selectedAssignmentLabel = assignmentList.getSelectedValue();
                 if (selectedAssignmentLabel == null) {
@@ -80,8 +86,8 @@ public class ClassroomPanel extends BaseScreen {
             activitiesCard.add(startActivityButton, BorderLayout.SOUTH);
         }
 
-        JPanel classToolsCard = Theme.createRoundedCard(Theme.SOFT_LIME_CARD, 12);
-        classToolsCard.setLayout(new BorderLayout(6, 6));
+        JPanel classToolsCard = Theme.createRoundedCard(Theme.SOFT_LIME_CARD, 10);
+        classToolsCard.setLayout(new BorderLayout(6, 4));
 
         if (teacherMode) {
             JLabel quizBuilderTitleLabel = new JLabel("Create Quiz for Students");
@@ -138,27 +144,58 @@ public class ClassroomPanel extends BaseScreen {
 
             leaderboardSortBox = new JComboBox<>(new String[]{"XP", "Completed Quizzes"});
             Theme.styleComboBox(leaderboardSortBox);
+            leaderboardSortBox.setPreferredSize(new Dimension(160, 42));
+            leaderboardSortBox.setMinimumSize(new Dimension(140, 42));
             leaderboardSortBox.addActionListener(event -> refreshLeaderboard());
 
             leaderboardHeader.add(leaderboardTitleLabel, BorderLayout.WEST);
             leaderboardHeader.add(leaderboardSortBox, BorderLayout.EAST);
             classToolsCard.add(leaderboardHeader, BorderLayout.NORTH);
 
-            leaderboardArea = new JTextArea();
-            leaderboardArea.setEditable(false);
-            leaderboardArea.setFont(new Font(Theme.UI_FONT, Font.PLAIN, 14));
-            leaderboardArea.setForeground(Theme.TEXT_DARK);
-            leaderboardArea.setBackground(Theme.INPUT_BACKGROUND);
-            leaderboardArea.setCaretColor(Theme.DEEP_TEAL);
-            leaderboardArea.setBorder(new EmptyBorder(10, 12, 10, 12));
+            leaderboardModel = new DefaultTableModel(
+                    new Object[]{"Rank", "Student", "XP", "Quizzes"}, 0) {
+                @Override
+                public boolean isCellEditable(int row, int column) {
+                    return false;
+                }
+            };
+            leaderboardTable = new JTable(leaderboardModel);
+            leaderboardTable.setRowHeight(30);
+            leaderboardTable.setFont(new Font(Theme.UI_FONT, Font.PLAIN, 13));
+            leaderboardTable.setForeground(Theme.TEXT_DARK);
+            leaderboardTable.setBackground(Theme.INPUT_BACKGROUND);
+            leaderboardTable.setGridColor(Theme.INPUT_BORDER);
+            leaderboardTable.setFillsViewportHeight(true);
+            leaderboardTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+            leaderboardTable.getTableHeader().setFont(new Font(Theme.UI_FONT, Font.BOLD, 12));
+            leaderboardTable.getTableHeader().setBackground(Theme.DEEP_TEAL);
+            leaderboardTable.getTableHeader().setForeground(Theme.WHITE);
+            leaderboardTable.getColumnModel().getColumn(0).setPreferredWidth(52);
+            leaderboardTable.getColumnModel().getColumn(1).setPreferredWidth(150);
+            leaderboardTable.getColumnModel().getColumn(2).setPreferredWidth(70);
+            leaderboardTable.getColumnModel().getColumn(3).setPreferredWidth(90);
 
-            JScrollPane boardScroll = new JScrollPane(leaderboardArea);
+            JScrollPane boardScroll = new JScrollPane(leaderboardTable);
             boardScroll.setBorder(BorderFactory.createLineBorder(Theme.INPUT_BORDER));
             classToolsCard.add(boardScroll, BorderLayout.CENTER);
         }
 
-        classroomSections.add(activitiesCard);
-        classroomSections.add(classToolsCard);
+        GridBagConstraints activitiesConstraints = new GridBagConstraints();
+        activitiesConstraints.gridx = 0;
+        activitiesConstraints.gridy = 0;
+        activitiesConstraints.weightx = 1;
+        activitiesConstraints.weighty = teacherMode ? 0.4 : 0.24;
+        activitiesConstraints.fill = GridBagConstraints.BOTH;
+        activitiesConstraints.insets = new Insets(0, 0, 8, 0);
+        classroomSections.add(activitiesCard, activitiesConstraints);
+
+        GridBagConstraints toolsConstraints = new GridBagConstraints();
+        toolsConstraints.gridx = 0;
+        toolsConstraints.gridy = 1;
+        toolsConstraints.weightx = 1;
+        toolsConstraints.weighty = teacherMode ? 0.6 : 0.76;
+        toolsConstraints.fill = GridBagConstraints.BOTH;
+        classroomSections.add(classToolsCard, toolsConstraints);
         add(titleLabel, BorderLayout.NORTH);
         add(classroomSections, BorderLayout.CENTER);
     }
@@ -378,12 +415,25 @@ public class ClassroomPanel extends BaseScreen {
 
         DefaultListModel<String> assignmentLabels =
                 userSession.getAssignmentsForSection(sectionName);
-        assignmentList.setModel(assignmentLabels);
+        if (teacherMode) {
+            assignmentList.setModel(assignmentLabels);
+        } else {
+            DefaultListModel<String> publishedLabels = new DefaultListModel<>();
+            for (int i = 0; i < assignmentLabels.size(); i++) {
+                String label = assignmentLabels.get(i);
+                UserSession.TeacherQuiz quiz = userSession.getTeacherQuiz(sectionName, label);
+                if (quiz != null
+                        && quiz.getStatus() == UserSession.TeacherQuiz.Status.PUBLISHED) {
+                    publishedLabels.addElement(label);
+                }
+            }
+            assignmentList.setModel(publishedLabels);
+        }
         if (!assignmentLabels.isEmpty() && assignmentList.getSelectedIndex() == -1) {
             assignmentList.setSelectedIndex(0);
         }
 
-        if (!teacherMode && leaderboardArea != null) {
+        if (!teacherMode && leaderboardTable != null) {
             refreshLeaderboard();
         }
     }
@@ -392,8 +442,6 @@ public class ClassroomPanel extends BaseScreen {
         UserSession userSession = controller.getSession();
         String sectionName = userSession.getCurrentSection();
         List<UserSession.StudentRecord> students = userSession.getStudentsInSection(sectionName);
-        StringBuilder leaderboardText = new StringBuilder();
-
         String sortCriterion = (String) leaderboardSortBox.getSelectedItem();
         if ("Completed Quizzes".equals(sortCriterion)) {
             students.sort((firstStudent, secondStudent) -> {
@@ -405,20 +453,15 @@ public class ClassroomPanel extends BaseScreen {
             });
         }
 
-        if (students.isEmpty()) {
-            leaderboardText.append("No students in this section yet.");
-        } else {
-            leaderboardText.append("Sorted by ").append(sortCriterion).append("\n\n");
-            int rank = 1;
-            for (UserSession.StudentRecord student : students) {
-                leaderboardText.append(rank++)
-                        .append(". @").append(student.getName())
-                        .append(" - ").append(student.getXp()).append(" XP")
-                        .append(" | Quizzes: ").append(student.getCompletedQuizzes())
-                        .append("\n");
-            }
+        leaderboardModel.setRowCount(0);
+        for (int index = 0; index < students.size(); index++) {
+            UserSession.StudentRecord student = students.get(index);
+            leaderboardModel.addRow(new Object[]{
+                    index + 1,
+                    "@" + student.getName(),
+                    student.getXp(),
+                    student.getCompletedQuizzes()
+            });
         }
-        leaderboardArea.setText(leaderboardText.toString());
-        leaderboardArea.setCaretPosition(0);
     }
 }

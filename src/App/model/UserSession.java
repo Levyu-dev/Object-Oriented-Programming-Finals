@@ -1,12 +1,15 @@
 package App.model;
 
+import Mascot.Reward;
 import javax.swing.DefaultListModel;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -44,8 +47,18 @@ public class UserSession {
     }
 
     public static class TeacherQuiz {
-        private final String title;
-        private final List<TeacherQuestion> questions;
+        public enum Status { DRAFT, PUBLISHED, UNPUBLISHED, ARCHIVED }
+        private String title;
+        private List<TeacherQuestion> questions;
+        private Status status = Status.DRAFT;
+        private int attempts;
+        private long totalCorrect;
+        private long totalQuestions;
+        private String deadline = "No deadline";
+        private int timeLimitMinutes = 30;
+        private int passingScore = 70;
+        private int retakes = 1;
+        private final List<Integer> attemptScores = new ArrayList<>();
 
         public TeacherQuiz(String title, List<TeacherQuestion> questions) {
             this.title = title;
@@ -55,6 +68,46 @@ public class UserSession {
         public String getTitle() { return title; }
         public List<TeacherQuestion> getQuestions() { return questions; }
         public String getAssignmentLabel() { return title + " (" + questions.size() + " Questions)"; }
+        public Status getStatus() { return status; }
+        public void setStatus(Status status) { this.status = status == null ? Status.DRAFT : status; }
+        public void setTitle(String title) { this.title = title.trim(); }
+        public void setQuestions(List<TeacherQuestion> questions) {
+            this.questions = Collections.unmodifiableList(new ArrayList<>(questions));
+        }
+        public void recordAttempt(int correctAnswers, int questionCount) {
+            if (questionCount > 0) {
+                attempts++;
+                totalCorrect += Math.max(0, correctAnswers);
+                totalQuestions += questionCount;
+                attemptScores.add((int) Math.round(correctAnswers * 100.0 / questionCount));
+            }
+        }
+        public int getAttempts() { return attempts; }
+        public int getAverageScore() {
+            return totalQuestions == 0 ? 0 : (int) Math.round(totalCorrect * 100.0 / totalQuestions);
+        }
+        public int getHighestScore() {
+            int highest = 0;
+            for (int score : attemptScores) highest = Math.max(highest, score);
+            return highest;
+        }
+        public int getLowestScore() {
+            if (attemptScores.isEmpty()) return 0;
+            int lowest = 100;
+            for (int score : attemptScores) lowest = Math.min(lowest, score);
+            return lowest;
+        }
+        public String getDeadline() { return deadline; }
+        public int getTimeLimitMinutes() { return timeLimitMinutes; }
+        public int getPassingScore() { return passingScore; }
+        public int getRetakes() { return retakes; }
+        public void setSettings(String deadline, int timeLimitMinutes, int passingScore, int retakes) {
+            this.deadline = deadline == null || deadline.trim().isEmpty()
+                    ? "No deadline" : deadline.trim();
+            this.timeLimitMinutes = Math.max(1, timeLimitMinutes);
+            this.passingScore = Math.max(0, Math.min(100, passingScore));
+            this.retakes = Math.max(0, retakes);
+        }
     }
 
     public static class StudentRecord {
@@ -64,6 +117,11 @@ public class UserSession {
         private int completedQuizzes;
         private long totalCorrectAnswers;
         private long totalQuestions;
+        private int dayStreak;
+        private final List<String> recentActivity = new ArrayList<>();
+        private final Set<String> unlockedRewardIds = new HashSet<>();
+        private boolean hasPerfectQuiz;
+        private String buddyCharacterType = "female";
 
         public StudentRecord(String name, String section, int xp, int completedQuizzes) {
             this.name = name;
@@ -86,10 +144,39 @@ public class UserSession {
                     ? 0.0
                     : totalCorrectAnswers * 100.0 / totalQuestions;
         }
+        public int getDayStreak() { return dayStreak; }
+        public boolean hasPerfectQuiz() { return hasPerfectQuiz; }
+        public String getBuddyCharacterType() { return buddyCharacterType; }
+        public void setBuddyCharacterType(String characterType) {
+            if (characterType == null
+                    || (!"male".equalsIgnoreCase(characterType)
+                            && !"female".equalsIgnoreCase(characterType))) {
+                throw new IllegalArgumentException("Buddy character type must be male or female.");
+            }
+            buddyCharacterType = characterType.toLowerCase(java.util.Locale.ROOT);
+        }
+        public boolean hasReward(String rewardId) {
+            return unlockedRewardIds.contains(rewardId);
+        }
+        private boolean unlockReward(String rewardId) {
+            return unlockedRewardIds.add(rewardId);
+        }
+        public List<String> getRecentActivity() {
+            return Collections.unmodifiableList(new ArrayList<>(recentActivity));
+        }
+        public int getLevel() { return (xp / 250) + 1; }
+        public int getXpToNextLevel() { return 250 - (xp % 250); }
+        public void addRecentActivity(String activity) {
+            recentActivity.add(0, activity);
+            while (recentActivity.size() > 8) recentActivity.remove(recentActivity.size() - 1);
+        }
+        public void setDayStreak(int dayStreak) { this.dayStreak = Math.max(0, dayStreak); }
 
         public void addPoints(int points) {
             xp += points;
             completedQuizzes++;
+            dayStreak = Math.max(1, dayStreak + 1);
+            addRecentActivity("Quiz completed - +" + points + " XP");
         }
 
         private void recordQuizResult(int points, int correctAnswers, int questionCount) {
@@ -101,6 +188,10 @@ public class UserSession {
             completedQuizzes++;
             totalCorrectAnswers += correctAnswers;
             totalQuestions += questionCount;
+            hasPerfectQuiz |= correctAnswers == questionCount;
+            dayStreak = Math.max(1, dayStreak + 1);
+            addRecentActivity("Quiz completed - " + correctAnswers + "/" + questionCount
+                    + " correct (" + points + " XP)");
         }
     }
 
@@ -117,6 +208,7 @@ public class UserSession {
     private final CourseCatalog courseCatalog = new CourseCatalog();
     private final File progressFile = new File("data/course-progress.properties");
     private final File tutorialFile = new File("data/student-tutorial.properties");
+    private final File studentProgressFile = new File("data/student-progress.properties");
 
     public UserSession() {
         loadCourseProgress();
@@ -131,6 +223,7 @@ public class UserSession {
             studentRecord = new StudentRecord(this.currentUserName, this.currentSection, 0, 0);
             studentRecords.add(studentRecord);
         }
+        loadStudentProgress(studentRecord);
 
         this.currentStudent = studentRecord;
         this.demoTeacherSession = false;
@@ -146,11 +239,32 @@ public class UserSession {
         return null;
     }
 
+    private void ensureDemoStudents(String section) {
+        if (getStudentsInSection(section).isEmpty()) {
+            StudentRecord angel = new StudentRecord("Angel", section, 1250, 8);
+            angel.recordQuizResult(250, 18, 20);
+            angel.setDayStreak(5);
+            angel.addRecentActivity("Roadmap: OOP Basics - lesson completed");
+            StudentRecord carlo = new StudentRecord("Carlo", section, 980, 6);
+            carlo.recordQuizResult(180, 14, 18);
+            carlo.setDayStreak(3);
+            carlo.addRecentActivity("Completed Timed Quiz");
+            StudentRecord juana = new StudentRecord("Juana", section, 760, 5);
+            juana.recordQuizResult(120, 11, 16);
+            juana.setDayStreak(2);
+            juana.addRecentActivity("Earned Quiz Starter badge");
+            studentRecords.add(angel);
+            studentRecords.add(carlo);
+            studentRecords.add(juana);
+        }
+    }
+
     public void loginDemoTeacher(String name, String section) {
         this.currentUserName = name.trim();
         this.currentSection = section.trim().toUpperCase();
         this.currentStudent = null;
         this.demoTeacherSession = true;
+        ensureDemoStudents(this.currentSection);
     }
 
     public void logout() {
@@ -209,12 +323,108 @@ public class UserSession {
         }
     }
 
+    private void loadStudentProgress(StudentRecord student) {
+        if (!studentProgressFile.isFile()) return;
+        Properties properties = new Properties();
+        try (FileInputStream inputStream = new FileInputStream(studentProgressFile)) {
+            properties.load(inputStream);
+        } catch (IOException ioException) {
+            throw new IllegalStateException("Unable to load saved student progress.", ioException);
+        }
+
+        String prefix = getStudentProgressPrefix(student);
+        if (!properties.containsKey(prefix + ".xp")) return;
+        try {
+            student.xp = Integer.parseInt(properties.getProperty(prefix + ".xp", "0"));
+            student.completedQuizzes =
+                    Integer.parseInt(properties.getProperty(prefix + ".quizzes", "0"));
+            student.totalCorrectAnswers =
+                    Long.parseLong(properties.getProperty(prefix + ".correct", "0"));
+            student.totalQuestions =
+                    Long.parseLong(properties.getProperty(prefix + ".questions", "0"));
+            student.dayStreak =
+                    Integer.parseInt(properties.getProperty(prefix + ".streak", "0"));
+            student.hasPerfectQuiz =
+                    Boolean.parseBoolean(properties.getProperty(prefix + ".perfect", "false"));
+            student.setBuddyCharacterType(properties.getProperty(prefix + ".buddy", "female"));
+            String savedRewards = properties.getProperty(prefix + ".rewards", "");
+            if (!savedRewards.isEmpty()) {
+                student.unlockedRewardIds.addAll(java.util.Arrays.asList(savedRewards.split(",")));
+            }
+        } catch (NumberFormatException numberFormatException) {
+            throw new IllegalStateException("Saved student progress contains invalid values.",
+                    numberFormatException);
+        }
+    }
+
+    private void saveStudentProgress(StudentRecord student) {
+        Properties properties = new Properties();
+        if (studentProgressFile.isFile()) {
+            try (FileInputStream inputStream = new FileInputStream(studentProgressFile)) {
+                properties.load(inputStream);
+            } catch (IOException ioException) {
+                throw new IllegalStateException("Unable to read saved student progress.", ioException);
+            }
+        }
+
+        String prefix = getStudentProgressPrefix(student);
+        properties.setProperty(prefix + ".xp", Integer.toString(student.xp));
+        properties.setProperty(prefix + ".quizzes", Integer.toString(student.completedQuizzes));
+        properties.setProperty(prefix + ".correct", Long.toString(student.totalCorrectAnswers));
+        properties.setProperty(prefix + ".questions", Long.toString(student.totalQuestions));
+        properties.setProperty(prefix + ".streak", Integer.toString(student.dayStreak));
+        properties.setProperty(prefix + ".perfect", Boolean.toString(student.hasPerfectQuiz));
+        properties.setProperty(prefix + ".buddy", student.buddyCharacterType);
+        properties.setProperty(prefix + ".rewards", String.join(",", student.unlockedRewardIds));
+
+        File parent = studentProgressFile.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new IllegalStateException("Unable to create the student progress directory.");
+        }
+        try (FileOutputStream outputStream = new FileOutputStream(studentProgressFile)) {
+            properties.store(outputStream, "Learn to Code student progress and rewards");
+        } catch (IOException ioException) {
+            throw new IllegalStateException("Unable to save student progress.", ioException);
+        }
+    }
+
+    private String getStudentProgressPrefix(StudentRecord student) {
+        String encodedName = Base64.getUrlEncoder().withoutPadding().encodeToString(
+                student.getName().toLowerCase(java.util.Locale.ROOT)
+                        .getBytes(StandardCharsets.UTF_8));
+        return "student." + student.getSection().toUpperCase(java.util.Locale.ROOT)
+                + "." + encodedName;
+    }
+
     public void addExperiencePoints(int points) {
         getCurrentStudent().addPoints(points);
     }
 
     public void addExperiencePoints(int points, int correctAnswers, int questionCount) {
-        getCurrentStudent().recordQuizResult(points, correctAnswers, questionCount);
+        recordQuizCompletion(points, correctAnswers, questionCount);
+    }
+
+    public List<String> recordQuizCompletion(int points, int correctAnswers, int questionCount) {
+        StudentRecord student = getCurrentStudent();
+        student.recordQuizResult(points, correctAnswers, questionCount);
+        List<String> newlyUnlocked = new ArrayList<>();
+        for (Reward reward : Reward.getAchievements()) {
+            if (!student.hasReward(reward.getId())
+                    && reward.isUnlocked(student.getCompletedQuizzes(),
+                            student.hasPerfectQuiz(), student.getDayStreak(), student.getXp())) {
+                student.unlockReward(reward.getId());
+                student.addRecentActivity("Achievement unlocked: " + reward.getName());
+                newlyUnlocked.add(reward.getName());
+            }
+        }
+        saveStudentProgress(student);
+        return newlyUnlocked;
+    }
+
+    public void setCurrentBuddyCharacterType(String characterType) {
+        StudentRecord student = getCurrentStudent();
+        student.setBuddyCharacterType(characterType);
+        saveStudentProgress(student);
     }
 
     public CourseCatalog getCourseCatalog() {
@@ -341,8 +551,54 @@ public class UserSession {
 
         sectionAssignmentsList.addElement(assignmentLabel);
         teacherQuizzes.putIfAbsent(sectionKey, new HashMap<>());
+        quiz.setStatus(TeacherQuiz.Status.PUBLISHED);
         teacherQuizzes.get(sectionKey).put(assignmentLabel, quiz);
         return true;
+    }
+
+    public List<TeacherQuiz> getTeacherQuizzes(String section) {
+        Map<String, TeacherQuiz> quizzes = teacherQuizzes.get(section.trim().toUpperCase());
+        return quizzes == null ? new ArrayList<>()
+                : new ArrayList<>(quizzes.values());
+    }
+
+    public boolean setTeacherQuizStatus(String section, TeacherQuiz quiz, TeacherQuiz.Status status) {
+        if (!demoTeacherSession) return false;
+        Map<String, TeacherQuiz> quizzes = teacherQuizzes.get(section.trim().toUpperCase());
+        if (quizzes == null || quiz == null || !quizzes.containsValue(quiz)) return false;
+        quizzes.remove(quiz.getAssignmentLabel());
+        quiz.setStatus(status);
+        quizzes.put(quiz.getAssignmentLabel(), quiz);
+        return true;
+    }
+
+    public boolean editTeacherQuiz(String section, TeacherQuiz quiz, String title,
+                                   List<TeacherQuestion> questions) {
+        if (!demoTeacherSession || quiz == null || title.trim().isEmpty()
+                || questions == null || questions.isEmpty()) return false;
+        Map<String, TeacherQuiz> quizzes = teacherQuizzes.get(section.trim().toUpperCase());
+        if (quizzes == null || !quizzes.containsValue(quiz)) return false;
+        quizzes.remove(quiz.getAssignmentLabel());
+        quiz.setTitle(title.trim());
+        quiz.setQuestions(questions);
+        quizzes.put(quiz.getAssignmentLabel(), quiz);
+        refreshAssignmentLabels(section);
+        return true;
+    }
+
+    private void refreshAssignmentLabels(String section) {
+        String sectionKey = section.trim().toUpperCase();
+        DefaultListModel<String> labels = getAssignmentsForSection(sectionKey);
+        labels.clear();
+        Map<String, TeacherQuiz> quizzes = teacherQuizzes.get(sectionKey);
+        if (quizzes != null) {
+            for (TeacherQuiz quiz : quizzes.values()) labels.addElement(quiz.getAssignmentLabel());
+        }
+    }
+
+    public void recordTeacherQuizAttempt(String section, TeacherQuiz quiz,
+                                         int correctAnswers, int questionCount) {
+        if (quiz != null) quiz.recordAttempt(correctAnswers, questionCount);
     }
 
     public boolean deleteTeacherQuiz(String section, String assignmentLabel) {
@@ -371,8 +627,9 @@ public class UserSession {
         try {
             Files.deleteIfExists(progressFile.toPath());
             Files.deleteIfExists(tutorialFile.toPath());
+            Files.deleteIfExists(studentProgressFile.toPath());
         } catch (IOException ioException) {
-            throw new IllegalStateException("Unable to clear saved course progress.", ioException);
+            throw new IllegalStateException("Unable to clear saved application progress.", ioException);
         }
 
         studentRecords.clear();

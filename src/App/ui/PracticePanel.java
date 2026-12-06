@@ -36,6 +36,8 @@ public class PracticePanel extends BaseScreen {
         JPanel topicGrid = new JPanel(new GridLayout(3, 2, 15, 10));
         topicGrid.setBackground(Theme.PALE_LIME);
         topicGrid.setAlignmentX(Component.CENTER_ALIGNMENT);
+        topicGrid.setMaximumSize(new Dimension(620, 150));
+        topicGrid.setPreferredSize(new Dimension(620, 150));
 
         List<String> topics = QuizQuestionBank.getQuickPracticeTopics();
         List<JButton> topicButtons = new ArrayList<>();
@@ -51,9 +53,28 @@ public class PracticePanel extends BaseScreen {
         Theme.styleTextField(countField);
         countField.setHorizontalAlignment(SwingConstants.CENTER);
         Dimension countFieldSize = countField.getPreferredSize();
-        countField.setPreferredSize(new Dimension(countFieldSize.width, 38));
-        countField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        countField.setPreferredSize(new Dimension(countFieldSize.width, 40));
+        countField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
         countField.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JLabel difficultyLabel = new JLabel("Difficulty:");
+        difficultyLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 12));
+        difficultyLabel.setForeground(Theme.TEXT_DARK);
+        difficultyLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JComboBox<String> difficultyBox =
+                new JComboBox<>(new String[]{"Easy", "Medium", "Hard"});
+        Theme.styleComboBox(difficultyBox);
+        difficultyBox.setPreferredSize(new Dimension(0, 46));
+        difficultyBox.setMinimumSize(new Dimension(0, 46));
+        difficultyBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
+        difficultyBox.setAlignmentX(Component.CENTER_ALIGNMENT);
+        difficultyBox.addActionListener(event -> {
+            String difficulty = (String) difficultyBox.getSelectedItem();
+            int available = QuizQuestionBank.getQuickPracticeQuestionCount(selectedTopicName[0]);
+            int suggested = "Easy".equals(difficulty) ? 3
+                    : "Medium".equals(difficulty) ? 5 : available;
+            countField.setText(Integer.toString(Math.min(suggested, available)));
+        });
 
         for (String topic : topics) {
             JButton topicButton = Theme.createPrimaryButton(topic);
@@ -72,6 +93,11 @@ public class PracticePanel extends BaseScreen {
                 topicButton.setBackground(Theme.BRIGHT_LIME);
                 topicButton.setForeground(Theme.TEXT_DARK);
                 questionCountLabel.setText(formatQuestionCount(topic));
+                int available = QuizQuestionBank.getQuickPracticeQuestionCount(topic);
+                String difficulty = (String) difficultyBox.getSelectedItem();
+                int suggested = "Easy".equals(difficulty) ? 3
+                        : "Medium".equals(difficulty) ? 5 : available;
+                countField.setText(Integer.toString(Math.min(suggested, available)));
             });
             topicGrid.add(topicButton);
         }
@@ -79,14 +105,18 @@ public class PracticePanel extends BaseScreen {
         questionCountLabel.setText(formatQuestionCount(selectedTopicName[0]));
         int controlHorizontalInset = 12;
         JPanel optionsCard = Theme.createRoundedCard(
-                Theme.SOFT_LIME_CARD, controlHorizontalInset);
+                Theme.SOFT_LIME_CARD, 10);
         optionsCard.setLayout(new BoxLayout(optionsCard, BoxLayout.Y_AXIS));
         optionsCard.setAlignmentX(Component.CENTER_ALIGNMENT);
         optionsCard.add(questionCountLabel);
-        optionsCard.add(Box.createVerticalStrut(10));
+        optionsCard.add(Box.createVerticalStrut(5));
+        optionsCard.add(difficultyLabel);
+        optionsCard.add(Box.createVerticalStrut(3));
+        optionsCard.add(difficultyBox);
+        optionsCard.add(Box.createVerticalStrut(6));
         optionsCard.add(countField);
         optionsCard.setMaximumSize(
-                new Dimension(Integer.MAX_VALUE, optionsCard.getPreferredSize().height));
+                new Dimension(Integer.MAX_VALUE, optionsCard.getPreferredSize().height + 16));
 
         JPanel topicGridContainer = new JPanel(new BorderLayout());
         topicGridContainer.setOpaque(false);
@@ -109,7 +139,8 @@ public class PracticePanel extends BaseScreen {
                     throw new InvalidMenuChoiceException(
                             "Enter a number from 1 to " + maximumQuestionCount + ".");
                 }
-                controller.launchQuickPractice(selectedTopicName[0], questionCount);
+                String difficulty = (String) difficultyBox.getSelectedItem();
+                controller.launchQuickPractice(selectedTopicName[0], questionCount, difficulty);
             } catch (NumberFormatException numberFormatException) {
                 controller.showError("Please type a valid number!");
             } catch (InvalidMenuChoiceException invalidChoiceException) {
@@ -126,15 +157,19 @@ public class PracticePanel extends BaseScreen {
         startButtonContainer.add(startPracticeButton, BorderLayout.CENTER);
 
         practiceContent.add(header);
-        practiceContent.add(Box.createVerticalStrut(16));
+        practiceContent.add(Box.createVerticalStrut(10));
         practiceContent.add(topicLabel);
         practiceContent.add(Box.createVerticalStrut(8));
         practiceContent.add(topicGridContainer);
-        practiceContent.add(Box.createVerticalStrut(12));
+        practiceContent.add(Box.createVerticalStrut(8));
         practiceContent.add(optionsCard);
-        practiceContent.add(Box.createVerticalStrut(12));
+        practiceContent.add(Box.createVerticalStrut(8));
         practiceContent.add(startButtonContainer);
-        add(practiceContent, BorderLayout.NORTH);
+        practiceContent.setMaximumSize(new Dimension(700, Integer.MAX_VALUE));
+        JPanel centeredContent = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        centeredContent.setOpaque(false);
+        centeredContent.add(practiceContent);
+        add(centeredContent, BorderLayout.NORTH);
     }
 
     private String formatQuestionCount(String topic) {

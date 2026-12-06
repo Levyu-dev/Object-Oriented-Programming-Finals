@@ -122,12 +122,15 @@ public class CoursePanel extends BaseScreen {
                     ? (hasStartedRoadmap ? "STUDY LESSON" : "START ROADMAP") : "LOCKED";
             JButton lessonButton = Theme.createPrimaryButton(lessonButtonText);
             lessonButton.setEnabled(isLessonAvailable);
+            lessonButton.setPreferredSize(new Dimension(110, 38));
+            lessonButton.setMinimumSize(new Dimension(110, 38));
             lessonButton.addActionListener(
                     event -> openLesson(selectedLessonIndex, lesson));
 
             card.add(lessonDetails, BorderLayout.CENTER);
             card.add(lessonButton, BorderLayout.EAST);
-            card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 100));
+            card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 112));
+            card.setPreferredSize(new Dimension(0, 112));
             roadmapList.add(card);
             roadmapList.add(Box.createVerticalStrut(8));
         }

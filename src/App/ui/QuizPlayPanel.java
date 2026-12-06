@@ -1,9 +1,9 @@
 package App.ui;
 
 import App.controller.ApplicationController;
-import App.model.QuizQuestionBank;
-import App.model.QuizQuestion;
 import App.model.MultipleChoiceQuestion;
+import App.model.QuizQuestion;
+import App.model.QuizQuestionBank;
 import App.model.ShortAnswerQuestion;
 import App.model.UserSession;
 import javax.swing.*;
@@ -41,6 +41,8 @@ public class QuizPlayPanel extends BaseScreen {
     private final String[] partyPlayerNames = {"You", "Jumana", "Iyce"};
     private int currentPartyPlayerIndex;
     private String activeQuickPracticeTopic = "";
+    private String activeQuickPracticeDifficulty = "Medium";
+    private UserSession.TeacherQuiz activeTeacherQuiz;
 
     public QuizPlayPanel(ApplicationController controller) {
         super(controller);
@@ -95,16 +97,22 @@ public class QuizPlayPanel extends BaseScreen {
     public void startStandardQuiz(int questionCount) {
         quizMode = QuizMode.STANDARD;
         activeQuickPracticeTopic = "";
+        activeTeacherQuiz = null;
         startShuffledQuiz(questionCount);
     }
 
     public void startQuickPractice(String topic, int questionCount) {
+        startQuickPractice(topic, questionCount, "Medium");
+    }
+
+    public void startQuickPractice(String topic, int questionCount, String difficulty) {
         List<QuizQuestion> topicQuestions = QuizQuestionBank.createQuestionsForTopic(topic);
         if (topicQuestions.isEmpty()) {
             throw new IllegalArgumentException("Unknown quick-practice topic: " + topic);
         }
         quizMode = QuizMode.QUICK_PRACTICE;
         activeQuickPracticeTopic = topic;
+        activeQuickPracticeDifficulty = difficulty == null ? "Medium" : difficulty;
         Collections.shuffle(topicQuestions);
         int selectedQuestionCount = Math.min(questionCount, topicQuestions.size());
         startQuizWithQuestions(new ArrayList<>(topicQuestions.subList(0, selectedQuestionCount)));
@@ -157,6 +165,7 @@ public class QuizPlayPanel extends BaseScreen {
     public void startTeacherQuiz(UserSession.TeacherQuiz quiz) {
         quizMode = QuizMode.STANDARD;
         activeQuickPracticeTopic = "";
+        activeTeacherQuiz = quiz;
         List<QuizQuestion> quizQuestions = new ArrayList<>();
         for (UserSession.TeacherQuestion question : quiz.getQuestions()) {
             if (question.getType() == UserSession.QuestionType.MULTIPLE_CHOICE) {
@@ -204,6 +213,7 @@ public class QuizPlayPanel extends BaseScreen {
                         ? "PARTY - " + partyPlayerNames[currentPartyPlayerIndex]
                 : quizMode == QuizMode.QUICK_PRACTICE
                         ? "QUICK PRACTICE - " + activeQuickPracticeTopic
+                                + " (" + activeQuickPracticeDifficulty + ")"
                 : "OOP QUIZ";
         if (quizMode == QuizMode.TIMED) {
             badgeLabel.setText(quizModeLabel + " - " + secondsRemaining + " seconds");
@@ -265,6 +275,7 @@ public class QuizPlayPanel extends BaseScreen {
 
     private void submitAnswer(QuizQuestion question, String userAnswer) {
         boolean correct = question.checkAnswer(userAnswer);
+        controller.reactStudyBuddyToAnswer(correct);
         if (correct) {
             score++;
             earnedExperiencePoints += question.getPoints();
@@ -302,10 +313,28 @@ public class QuizPlayPanel extends BaseScreen {
         if (timedQuizTimer != null) {
             timedQuizTimer.stop();
         }
-        controller.getSession().addExperiencePoints(
+        List<String> unlockedAchievements = controller.getSession().recordQuizCompletion(
                 earnedExperiencePoints, score, quizQuestions.size());
-        controller.showAlert(resultMessage + "\nYour Final Score: " + score + "/" + quizQuestions.size()
-                + "\nEarned: +" + earnedExperiencePoints + " points");
+        if (activeTeacherQuiz != null) {
+            controller.getSession().recordTeacherQuizAttempt(
+                    controller.getSession().getCurrentSection(),
+                    activeTeacherQuiz, score, quizQuestions.size());
+        }
+        StringBuilder completionMessage = new StringBuilder(resultMessage)
+                .append("\nYour Final Score: ").append(score).append("/").append(quizQuestions.size())
+                .append("\nEarned: +").append(earnedExperiencePoints).append(" points");
+        if (!unlockedAchievements.isEmpty()) {
+            completionMessage.append("\nAchievements: ")
+                    .append(String.join(", ", unlockedAchievements));
+        }
+        controller.showAlert(completionMessage.toString());
         controller.showStudentScreen("STUDENT_DASH");
+        if (unlockedAchievements.isEmpty()) {
+            controller.reactStudyBuddyToAnswer(score == quizQuestions.size());
+        } else {
+            for (String achievementName : unlockedAchievements) {
+                controller.reactStudyBuddyToAchievement(achievementName);
+            }
+        }
     }
 }

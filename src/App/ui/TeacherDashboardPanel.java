@@ -12,6 +12,8 @@ public class TeacherDashboardPanel extends BaseScreen {
     private JLabel welcomeLabel;
     private JLabel studentCountLabel;
     private DefaultTableModel tableModel;
+    private JLabel quizCountLabel;
+    private JLabel averageLabel;
 
     public TeacherDashboardPanel(ApplicationController controller) {
         super(controller);
@@ -28,14 +30,34 @@ public class TeacherDashboardPanel extends BaseScreen {
         welcomeLabel.setForeground(Theme.TEXT_DARK);
         welcomeLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JPanel statsGrid = new JPanel(new GridLayout(1, 2, 10, 0));
+        JPanel statsGrid = new JPanel(new GridLayout(1, 4, 8, 8));
         statsGrid.setBackground(Theme.PALE_LIME);
         statsGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
+        statsGrid.setPreferredSize(new Dimension(0, 74));
+        statsGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 74));
+        statsGrid.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent event) {
+                GridLayout layout = (GridLayout) statsGrid.getLayout();
+                boolean narrow = statsGrid.getWidth() < 520;
+                layout.setRows(narrow ? 2 : 1);
+                layout.setColumns(narrow ? 2 : 4);
+                int height = narrow ? 148 : 74;
+                statsGrid.setPreferredSize(new Dimension(0, height));
+                statsGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+            }
+        });
 
         JPanel countCard = createStatBox("0 Students", "Enrolled");
         studentCountLabel = (JLabel) countCard.getComponent(0);
         statsGrid.add(countCard);
         statsGrid.add(createStatBox("Active", "Gradebook"));
+        JPanel quizCard = createStatBox("0 Quizzes", "Created");
+        quizCountLabel = (JLabel) quizCard.getComponent(0);
+        statsGrid.add(quizCard);
+        JPanel averageCard = createStatBox("0% Average", "Class accuracy");
+        averageLabel = (JLabel) averageCard.getComponent(0);
+        statsGrid.add(averageCard);
 
         topBox.add(welcomeLabel);
         topBox.add(Box.createVerticalStrut(10));
@@ -48,8 +70,8 @@ public class TeacherDashboardPanel extends BaseScreen {
         tableTitle.setFont(new Font(Theme.UI_FONT, Font.BOLD, 14));
         tableTitle.setForeground(Theme.TEXT_DARK);
 
-        tableModel = new DefaultTableModel(0, 4);
-        tableModel.setColumnIdentifiers(new Object[]{"Student", "Lvl", "XP", "Done"});
+        tableModel = new DefaultTableModel(0, 5);
+        tableModel.setColumnIdentifiers(new Object[]{"Student", "Lvl", "XP", "Done", "Accuracy"});
         JTable studentTable = new JTable(tableModel);
         studentTable.setRowHeight(26);
         studentTable.setFont(new Font(Theme.UI_FONT, Font.PLAIN, 13));
@@ -86,14 +108,22 @@ public class TeacherDashboardPanel extends BaseScreen {
         studentCountLabel.setText(students.size() + " Students");
 
         tableModel.setRowCount(0);
+        double totalAccuracy = 0;
+        int accuracyCount = 0;
         for (UserSession.StudentRecord student : students) {
             int level = (student.getXp() / 250) + 1;
             tableModel.addRow(new Object[]{
                     "@" + student.getName(),
                     "L" + level,
                     student.getXp(),
-                    student.getCompletedQuizzes()});
+                    student.getCompletedQuizzes(),
+                    String.format("%.0f%%", student.getAccuracy())});
+            totalAccuracy += student.getAccuracy();
+            accuracyCount++;
         }
+        quizCountLabel.setText(session.getTeacherQuizzes(sectionName).size() + " Quizzes");
+        averageLabel.setText((accuracyCount == 0 ? 0 : (int) Math.round(totalAccuracy / accuracyCount))
+                + "% Average");
     }
 
     private JPanel createStatBox(String primaryText, String secondaryText) {
