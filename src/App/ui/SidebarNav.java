@@ -58,6 +58,11 @@ public class SidebarNav extends JPanel {
             rewardsButton.addActionListener(
                     event -> controller.showStudentScreen("REWARDS"));
 
+            JButton profileButton = Theme.createCircleButton("Profile", "Student profile");
+            setNavIcon(profileButton, "badge-check");
+            profileButton.addActionListener(
+                    event -> controller.showStudentScreen("PROFILE"));
+
             add(studentHomeButton);
             add(Box.createVerticalStrut(16));
             add(practiceButton);
@@ -65,6 +70,8 @@ public class SidebarNav extends JPanel {
             add(coursesButton);
             add(Box.createVerticalStrut(16));
             add(classroomButton);
+            add(Box.createVerticalStrut(16));
+            add(profileButton);
             add(Box.createVerticalStrut(16));
             add(rewardsButton);
         }

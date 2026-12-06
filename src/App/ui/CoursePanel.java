@@ -70,13 +70,8 @@ public class CoursePanel extends BaseScreen {
         roadmapList.setLayout(new BoxLayout(roadmapList, BoxLayout.Y_AXIS));
         roadmapList.setBackground(Theme.PALE_LIME);
 
-        JScrollPane roadmapScrollPane = new JScrollPane(roadmapList);
-        roadmapScrollPane.setBorder(null);
-        roadmapScrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        roadmapScrollPane.getVerticalScrollBar().setUnitIncrement(16);
-
         add(header, BorderLayout.NORTH);
-        add(roadmapScrollPane, BorderLayout.CENTER);
+        add(roadmapList, BorderLayout.CENTER);
         refresh();
     }
 

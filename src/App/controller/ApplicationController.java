@@ -13,6 +13,7 @@ import App.ui.PracticePanel;
 import App.ui.QuizPlayPanel;
 import App.ui.RewardsPanel;
 import App.ui.SidebarNav;
+import App.ui.StudentProfilePanel;
 import App.ui.TeacherDashboardPanel;
 import App.ui.Theme;
 import javax.swing.*;
@@ -32,6 +33,7 @@ public class ApplicationController extends JFrame {
     private UserSession userSession = new UserSession();
     private DashboardPanel studentDashboardPanel;
     private RewardsPanel studentRewardsPanel;
+    private StudentProfilePanel studentProfilePanel;
     private CoursePanel studentCoursePanel;
     private ClassroomPanel studentClassroomPanel;
     private QuizPlayPanel quizPlayPanel;
@@ -86,6 +88,7 @@ public class ApplicationController extends JFrame {
 
         studentDashboardPanel = new DashboardPanel(this);
         studentRewardsPanel = new RewardsPanel(this);
+        studentProfilePanel = new StudentProfilePanel(this);
         studentCoursePanel = new CoursePanel(this);
         studentClassroomPanel = new ClassroomPanel(this, false);
         quizPlayPanel = new QuizPlayPanel(this);
@@ -93,6 +96,7 @@ public class ApplicationController extends JFrame {
 
         studentScreenContainer.add(studentDashboardPanel, "STUDENT_DASH");
         studentScreenContainer.add(studentRewardsPanel, "REWARDS");
+        studentScreenContainer.add(studentProfilePanel, "PROFILE");
         studentScreenContainer.add(new PracticePanel(this), "PRACTICE");
         studentScreenContainer.add(studentCoursePanel, "COURSES");
         studentScreenContainer.add(studentClassroomPanel, "STUDENT_CLASS");
@@ -121,10 +125,9 @@ public class ApplicationController extends JFrame {
         topBar.setBackground(Theme.DEEP_TEAL);
         topBar.setBorder(new EmptyBorder(8, 12, 8, 14));
 
-        JButton menuToggleButton = Theme.createWhiteButton("\u22EE");
-        menuToggleButton.setFont(new Font(Theme.UI_FONT, Font.BOLD, 20));
+        JButton menuToggleButton = Theme.createWhiteButton("");
         menuToggleButton.setPreferredSize(new Dimension(38, 32));
-        menuToggleButton.setToolTipText("Toggle navigation menu");
+        menuToggleButton.getAccessibleContext().setAccessibleName("Toggle navigation menu");
 
         JLabel appTitle = new JLabel("Learn to Code", SwingConstants.RIGHT);
         appTitle.setFont(new Font(Theme.UI_FONT, Font.BOLD, 14));
@@ -149,17 +152,30 @@ public class ApplicationController extends JFrame {
         brand.add(logoBadge);
         brand.add(appTitle);
 
-        Runnable updateBrand = () -> {
-            appTitle.setVisible(sidebar.isVisible());
+        Runnable updateShellControls = () -> {
+            boolean sidebarExpanded = sidebar.isVisible();
+            appTitle.setVisible(sidebarExpanded);
+            ImageIcon toggleIcon = Theme.loadNamedIcon(
+                    sidebarExpanded ? "chevron-left" : "chevron-right",
+                    18,
+                    18,
+                    Theme.DEEP_TEAL);
+            menuToggleButton.setIcon(toggleIcon);
+            menuToggleButton.setText(toggleIcon == null
+                    ? (sidebarExpanded ? "<" : ">")
+                    : "");
+            menuToggleButton.setToolTipText(sidebarExpanded
+                    ? "Collapse navigation menu"
+                    : "Expand navigation menu");
             brand.revalidate();
             brand.repaint();
         };
         sidebar.setVisible(getWidth() >= 700);
-        updateBrand.run();
+        updateShellControls.run();
 
         menuToggleButton.addActionListener(event -> {
             sidebar.setVisible(!sidebar.isVisible());
-            updateBrand.run();
+            updateShellControls.run();
             shell.revalidate();
             shell.repaint();
         });
@@ -171,6 +187,8 @@ public class ApplicationController extends JFrame {
         contentScrollPane.setBorder(null);
         contentScrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         contentScrollPane.getVerticalScrollBar().setUnitIncrement(16);
+        contentScrollPane.setWheelScrollingEnabled(true);
+        installNestedScrollForwarding(contentArea, contentScrollPane);
 
         shell.add(topBar, BorderLayout.NORTH);
         shell.add(sidebar, BorderLayout.WEST);
@@ -181,11 +199,46 @@ public class ApplicationController extends JFrame {
             public void componentResized(java.awt.event.ComponentEvent event) {
                 boolean wideLayout = shell.getWidth() >= 700;
                 sidebar.setVisible(wideLayout);
-                updateBrand.run();
+                updateShellControls.run();
                 shell.revalidate();
             }
         });
         return shell;
+    }
+
+    private void installNestedScrollForwarding(Container container, JScrollPane pageScrollPane) {
+        for (Component child : container.getComponents()) {
+            if (child instanceof JScrollPane) {
+                JScrollPane nestedScrollPane = (JScrollPane) child;
+                nestedScrollPane.setWheelScrollingEnabled(true);
+                nestedScrollPane.addMouseWheelListener(event -> {
+                    if (event.isShiftDown()) {
+                        return;
+                    }
+                    JScrollBar nestedBar = nestedScrollPane.getVerticalScrollBar();
+                    int nestedBottom = nestedBar.getMaximum() - nestedBar.getVisibleAmount();
+                    boolean atBoundary = event.getPreciseWheelRotation() > 0
+                            ? nestedBar.getValue() >= nestedBottom
+                            : nestedBar.getValue() <= nestedBar.getMinimum();
+                    if (!atBoundary) {
+                        return;
+                    }
+
+                    JScrollBar pageBar = pageScrollPane.getVerticalScrollBar();
+                    int delta = (int) Math.round(
+                            event.getPreciseWheelRotation()
+                                    * pageBar.getUnitIncrement()
+                                    * Math.max(1, event.getScrollAmount()));
+                    if (delta != 0) {
+                        pageBar.setValue(pageBar.getValue() + delta);
+                        event.consume();
+                    }
+                });
+            }
+            if (child instanceof Container) {
+                installNestedScrollForwarding((Container) child, pageScrollPane);
+            }
+        }
     }
 
     public void start() {
@@ -268,6 +321,9 @@ public class ApplicationController extends JFrame {
         studentDashboardPanel.setStudyBuddyActive("STUDENT_DASH".equals(screenName));
         if ("REWARDS".equals(screenName)) {
             studentRewardsPanel.refresh();
+        }
+        if ("PROFILE".equals(screenName)) {
+            studentProfilePanel.refresh();
         }
         studentRewardsPanel.setStudyBuddyActive("REWARDS".equals(screenName));
         studentCoursePanel.refresh();

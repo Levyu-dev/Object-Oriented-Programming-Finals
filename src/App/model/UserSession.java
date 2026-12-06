@@ -79,6 +79,7 @@ public class UserSession {
         private long completedAccuracyQuestions;
         private int currentStreak;
         private LocalDate lastQuizDate;
+        private final Set<LocalDate> activityDates = new HashSet<>();
         private String mascotType = "MALE";
         private final Set<Reward.Achievement> earnedAchievements =
                 EnumSet.noneOf(Reward.Achievement.class);
@@ -122,6 +123,17 @@ public class UserSession {
                                     / completedAccuracyQuestions);
         }
         public int getCurrentStreak() { return currentStreak; }
+        public int getActiveCurrentStreak() {
+            LocalDate today = LocalDate.now();
+            return lastQuizDate != null
+                    && !lastQuizDate.isBefore(today.minusDays(1))
+                    && !lastQuizDate.isAfter(today)
+                    ? currentStreak
+                    : 0;
+        }
+        public Set<LocalDate> getActivityDates() {
+            return Collections.unmodifiableSet(new HashSet<>(activityDates));
+        }
         public String getMascotType() { return mascotType; }
         public boolean hasAchievement(Reward.Achievement achievement) {
             return earnedAchievements.contains(achievement);
@@ -313,6 +325,19 @@ public class UserSession {
                         studentKey + ".lastQuizDate", "");
                 if (!lastQuizDate.isEmpty()) {
                     student.lastQuizDate = LocalDate.parse(lastQuizDate);
+                    student.activityDates.add(student.lastQuizDate);
+                }
+                String savedActivityDates = rewardProperties.getProperty(
+                        studentKey + ".activityDates", "");
+                if (!savedActivityDates.isEmpty()) {
+                    for (String savedDate : savedActivityDates.split(",")) {
+                        try {
+                            student.activityDates.add(LocalDate.parse(savedDate));
+                        } catch (DateTimeParseException invalidActivityDate) {
+                            System.err.println("Ignoring invalid saved activity date for "
+                                    + studentKey + ": " + savedDate);
+                        }
+                    }
                 }
                 String mascotType = rewardProperties.getProperty(studentKey + ".mascotType", "MALE");
                 if ("MALE".equals(mascotType) || "FEMALE".equals(mascotType)) {
@@ -409,6 +434,17 @@ public class UserSession {
         rewardProperties.setProperty(
                 studentKey + ".lastQuizDate",
                 student.lastQuizDate == null ? "" : student.lastQuizDate.toString());
+        List<LocalDate> sortedActivityDates = new ArrayList<>(student.activityDates);
+        Collections.sort(sortedActivityDates);
+        StringBuilder savedActivityDates = new StringBuilder();
+        for (LocalDate activityDate : sortedActivityDates) {
+            if (savedActivityDates.length() > 0) {
+                savedActivityDates.append(',');
+            }
+            savedActivityDates.append(activityDate);
+        }
+        rewardProperties.setProperty(
+                studentKey + ".activityDates", savedActivityDates.toString());
         rewardProperties.setProperty(studentKey + ".mascotType", student.mascotType);
 
         StringBuilder savedAchievements = new StringBuilder();
@@ -488,6 +524,7 @@ public class UserSession {
             student.completedAccuracyCorrectAnswers += correctAnswers;
             student.completedAccuracyQuestions += questionCount;
             updateQuizStreak(student, quizDate);
+            student.activityDates.add(quizDate);
             boolean perfectRun = answeredQuestionCount == questionCount
                     && correctAnswers == questionCount;
             newlyUnlocked = Reward.getNewlyUnlocked(

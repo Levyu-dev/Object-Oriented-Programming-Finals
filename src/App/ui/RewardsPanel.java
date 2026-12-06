@@ -98,12 +98,7 @@ public class RewardsPanel extends BaseScreen {
                 }
             }
         });
-        JScrollPane contentScroll = new JScrollPane(mainContent);
-        contentScroll.setBorder(BorderFactory.createEmptyBorder());
-        contentScroll.setOpaque(false);
-        contentScroll.getViewport().setOpaque(false);
-        contentScroll.getVerticalScrollBar().setUnitIncrement(18);
-        add(contentScroll, BorderLayout.CENTER);
+        add(mainContent, BorderLayout.CENTER);
 
         buddyCard.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override

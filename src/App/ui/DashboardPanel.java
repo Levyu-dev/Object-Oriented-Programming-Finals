@@ -7,6 +7,9 @@ import App.model.UserSession;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 
 public class DashboardPanel extends BaseScreen {
     private JLabel welcomeLabel;
@@ -18,6 +21,10 @@ public class DashboardPanel extends BaseScreen {
     private JPanel continuePanel;
     private StudyBuddy studyBuddy;
     private JPanel welcomePanel;
+    private JLabel accuracyValueLabel;
+    private JLabel completedQuizzesValueLabel;
+    private JLabel dayStreakValueLabel;
+    private JPanel dayStreakCard;
     private String currentWelcomeText = "Welcome!";
 
     public DashboardPanel(ApplicationController controller) {
@@ -157,6 +164,33 @@ public class DashboardPanel extends BaseScreen {
 
         topBox.add(welcomePanel);
         topBox.add(Box.createVerticalStrut(10));
+
+        JPanel statisticsRow = new JPanel(new GridLayout(1, 3, 8, 0));
+        statisticsRow.setBackground(Theme.PALE_LIME);
+        statisticsRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        statisticsRow.setPreferredSize(new Dimension(0, 116));
+        statisticsRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 116));
+
+        accuracyValueLabel = addStatisticCard(
+                statisticsRow, "chart-no-axes-column-increasing", "Accuracy");
+        completedQuizzesValueLabel = addStatisticCard(
+                statisticsRow, "badge-check", "Quizzes Completed");
+        dayStreakValueLabel = addStatisticCard(
+                statisticsRow, "calendar-check", "Day Streak");
+        dayStreakCard = (JPanel) statisticsRow.getComponent(2);
+        dayStreakCard.setToolTipText("View your learning activity calendar");
+        MouseListener openCalendar = new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent event) {
+                Window owner = SwingUtilities.getWindowAncestor(DashboardPanel.this);
+                new LearningCalendarDialog(
+                        owner, controller.getSession().getCurrentStudent()).setVisible(true);
+            }
+        };
+        makeClickable(dayStreakCard, openCalendar);
+
+        topBox.add(statisticsRow);
+        topBox.add(Box.createVerticalStrut(10));
         topBox.add(continuePanel);
 
         JPanel activityButtonGrid = new JPanel(new GridLayout(1, 4, 6, 0));
@@ -214,6 +248,11 @@ public class DashboardPanel extends BaseScreen {
         updateWelcomeLabel(welcomePanel.getWidth() < 590);
         xpLabel.setText("Level " + level + " - " + studentRecord.getXp() + " XP");
         xpBar.setValue(Math.min(2000, studentRecord.getXp()));
+        accuracyValueLabel.setText(studentRecord.getAverageQuizScore() + "%");
+        completedQuizzesValueLabel.setText(
+                Integer.toString(studentRecord.getCompletedQuizzes()));
+        dayStreakValueLabel.setText(
+                Integer.toString(studentRecord.getActiveCurrentStreak()));
         studyBuddy.setMascotType(StudyBuddy.MascotType.valueOf(
                 controller.getSession().getMascotType()));
 
@@ -290,5 +329,59 @@ public class DashboardPanel extends BaseScreen {
                         .replace("<", "&lt;")
                         .replace(">", "&gt;")
                 + "</div></html>");
+    }
+
+    private JLabel addStatisticCard(JPanel row, String iconName, String title) {
+        JPanel card = Theme.createRoundedCard(Theme.SOFT_LIME_CARD, 8);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+
+        JLabel icon = new JLabel(Theme.loadNamedIcon(iconName, 18, 18, Theme.DEEP_TEAL));
+        icon.setAlignmentX(Component.CENTER_ALIGNMENT);
+        String displayTitle = "Quizzes Completed".equals(title)
+                ? "Quizzes<br>Completed"
+                : title;
+        JLabel titleLabel = new JLabel(
+                "<html><div style='text-align:center;'>" + displayTitle + "</div></html>",
+                SwingConstants.CENTER);
+        titleLabel.setFont(new Font(Theme.UI_FONT, Font.PLAIN, 11));
+        titleLabel.setForeground(Theme.TEXT_DARK);
+        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JLabel valueLabel = new JLabel("0", SwingConstants.CENTER);
+        valueLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 19));
+        valueLabel.setForeground(Theme.DEEP_TEAL);
+        valueLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        titleLabel.setMinimumSize(new Dimension(0, 0));
+        titleLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        valueLabel.setMinimumSize(new Dimension(0, 0));
+        valueLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+
+        card.add(icon);
+        card.add(Box.createVerticalStrut(2));
+        card.add(titleLabel);
+        card.add(valueLabel);
+        if ("Day Streak".equals(title)) {
+            JPanel calendarAction = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 0));
+            calendarAction.setOpaque(false);
+            JLabel calendarIcon = new JLabel(
+                    Theme.loadNamedIcon("calendar-check", 12, 12, Theme.DEEP_TEAL));
+            JLabel viewCalendarLabel = new JLabel("View Calendar");
+            viewCalendarLabel.setFont(new Font(Theme.UI_FONT, Font.PLAIN, 10));
+            viewCalendarLabel.setForeground(Theme.DEEP_TEAL);
+            calendarAction.add(calendarIcon);
+            calendarAction.add(viewCalendarLabel);
+            card.add(calendarAction);
+        }
+        row.add(card);
+        return valueLabel;
+    }
+
+    private void makeClickable(Component component, MouseListener listener) {
+        component.addMouseListener(listener);
+        component.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        if (component instanceof Container) {
+            for (Component child : ((Container) component).getComponents()) {
+                makeClickable(child, listener);
+            }
+        }
     }
 }
