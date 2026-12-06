@@ -24,6 +24,8 @@ public class TeacherDashboardPanel extends BaseScreen {
         topBox.setBackground(Theme.PALE_LIME);
 
         welcomeLabel = new JLabel("Instructor Portal");
+        welcomeLabel.setIcon(Theme.loadNamedIcon("dashboard", 20, 20, Theme.DEEP_TEAL));
+        welcomeLabel.setIconTextGap(8);
         welcomeLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 18));
         welcomeLabel.setForeground(Theme.TEXT_DARK);
         welcomeLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -45,6 +47,8 @@ public class TeacherDashboardPanel extends BaseScreen {
         gradebookPanel.setLayout(new BorderLayout(6, 6));
 
         JLabel tableTitle = new JLabel("Student Roster & XP");
+        tableTitle.setIcon(Theme.loadNamedIcon("medal", 18, 18, Theme.DEEP_TEAL));
+        tableTitle.setIconTextGap(6);
         tableTitle.setFont(new Font(Theme.UI_FONT, Font.BOLD, 14));
         tableTitle.setForeground(Theme.TEXT_DARK);
 
@@ -87,7 +91,7 @@ public class TeacherDashboardPanel extends BaseScreen {
 
         tableModel.setRowCount(0);
         for (UserSession.StudentRecord student : students) {
-            int level = (student.getXp() / 250) + 1;
+            int level = student.getLevel();
             tableModel.addRow(new Object[]{
                     "@" + student.getName(),
                     "L" + level,

@@ -6,6 +6,13 @@
             "name": "Main",
             "request": "launch",
             "mainClass": "App.Main",
+            "projectName": "OOP-integration-clean_8a0d16ea"
+        },
+        {
+            "type": "java",
+            "name": "Main",
+            "request": "launch",
+            "mainClass": "App.Main",
             "projectName": "Object-Oriented-Programming-Finals_9c3ac429"
         },
         {

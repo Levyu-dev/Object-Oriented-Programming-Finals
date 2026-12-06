@@ -51,6 +51,9 @@ public class AlgorithmBenchmarkPanel extends BaseScreen {
         header.setOpaque(false);
 
         JLabel titleLabel = new JLabel("Algorithm Benchmark");
+        titleLabel.setIcon(Theme.loadNamedIcon(
+                "chart-no-axes-column-increasing", 22, 22, Theme.DEEP_TEAL));
+        titleLabel.setIconTextGap(8);
         titleLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 20));
         titleLabel.setForeground(Theme.TEXT_DARK);
 

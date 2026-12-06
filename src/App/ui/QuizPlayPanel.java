@@ -3,6 +3,7 @@ package App.ui;
 import App.controller.ApplicationController;
 import App.model.QuizQuestionBank;
 import App.model.QuizQuestion;
+import App.model.QuizEvent;
 import App.model.MultipleChoiceQuestion;
 import App.model.ShortAnswerQuestion;
 import App.model.UserSession;
@@ -12,6 +13,7 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class QuizPlayPanel extends BaseScreen {
     public enum QuizMode {
@@ -26,6 +28,7 @@ public class QuizPlayPanel extends BaseScreen {
     private int currentQuestionIndex = 0;
     private int score = 0;
     private int earnedExperiencePoints = 0;
+    private int answeredQuestionCount;
 
     private JLabel progressLabel;
     private JLabel badgeLabel;
@@ -41,6 +44,8 @@ public class QuizPlayPanel extends BaseScreen {
     private final String[] partyPlayerNames = {"You", "Jumana", "Iyce"};
     private int currentPartyPlayerIndex;
     private String activeQuickPracticeTopic = "";
+    private boolean quizFinished;
+    private Consumer<QuizEvent> quizEventListener;
 
     public QuizPlayPanel(ApplicationController controller) {
         super(controller);
@@ -131,7 +136,8 @@ public class QuizPlayPanel extends BaseScreen {
             secondsRemaining--;
             if (secondsRemaining <= 0) {
                 timedQuizTimer.stop();
-                finishQuiz("Time is up!");
+                notifyQuizEvent(QuizEvent.TIME_EXPIRED);
+                finishQuiz("Time is up!", false);
             } else {
                 badgeLabel.setText("TIMED QUIZ - " + secondsRemaining + " seconds");
             }
@@ -183,7 +189,13 @@ public class QuizPlayPanel extends BaseScreen {
         currentQuestionIndex = 0;
         score = 0;
         earnedExperiencePoints = 0;
+        answeredQuestionCount = 0;
+        quizFinished = false;
         refresh();
+    }
+
+    public void setQuizEventListener(Consumer<QuizEvent> listener) {
+        quizEventListener = listener;
     }
 
     @Override
@@ -215,6 +227,9 @@ public class QuizPlayPanel extends BaseScreen {
         questionArea.setText(currentQuestion.getQuestionText());
         questionArea.setCaretPosition(0);
         questionCard.setVisible(!currentQuestion.getQuestionText().trim().isEmpty());
+        notifyQuizEvent(currentQuestion instanceof ShortAnswerQuestion
+                ? QuizEvent.CHALLENGING_QUESTION
+                : QuizEvent.QUESTION_PRESENTED);
 
         if (answerPanel != null) {
             quizContent.remove(answerPanel);
@@ -264,15 +279,21 @@ public class QuizPlayPanel extends BaseScreen {
     }
 
     private void submitAnswer(QuizQuestion question, String userAnswer) {
+        if (quizFinished) {
+            return;
+        }
+        answeredQuestionCount++;
         boolean correct = question.checkAnswer(userAnswer);
         if (correct) {
             score++;
             earnedExperiencePoints += question.getPoints();
+            notifyQuizEvent(QuizEvent.CORRECT_ANSWER);
             controller.showAlert("Correct! (+" + question.getPoints() + " points)");
             if (quizMode == QuizMode.FINAL_BOSS) {
                 bossHp = Math.max(0, bossHp - 20);
             }
         } else {
+            notifyQuizEvent(QuizEvent.INCORRECT_ANSWER);
             controller.showError("Wrong Answer! The correct answer is: " + question.getCorrectAnswer());
             if (quizMode == QuizMode.FINAL_BOSS) {
                 playerHp = Math.max(0, playerHp - 15);
@@ -285,7 +306,9 @@ public class QuizPlayPanel extends BaseScreen {
         }
 
         if (quizMode == QuizMode.FINAL_BOSS && (bossHp == 0 || playerHp == 0)) {
-            finishQuiz(bossHp == 0 ? "You defeated the final boss!" : "The boss defeated you!");
+            finishQuiz(
+                    bossHp == 0 ? "You defeated the final boss!" : "The boss defeated you!",
+                    bossHp == 0);
             return;
         }
 
@@ -295,17 +318,52 @@ public class QuizPlayPanel extends BaseScreen {
             return;
         }
 
-        finishQuiz("Quiz complete!");
+        finishQuiz("Quiz complete!", true);
     }
 
-    private void finishQuiz(String resultMessage) {
+    private void finishQuiz(String resultMessage, boolean completed) {
+        if (quizFinished) {
+            return;
+        }
+        quizFinished = true;
         if (timedQuizTimer != null) {
             timedQuizTimer.stop();
         }
-        controller.getSession().addExperiencePoints(
-                earnedExperiencePoints, score, quizQuestions.size());
-        controller.showAlert(resultMessage + "\nYour Final Score: " + score + "/" + quizQuestions.size()
-                + "\nEarned: +" + earnedExperiencePoints + " points");
+        if (completed) {
+            notifyQuizEvent(QuizEvent.QUIZ_COMPLETED);
+        }
+        List<Mascot.Reward.Achievement> unlockedAchievements = new ArrayList<>();
+        String persistenceWarning = "";
+        try {
+            unlockedAchievements = controller.getSession().recordQuizResult(
+                        earnedExperiencePoints,
+                        score,
+                        quizQuestions.size(),
+                        answeredQuestionCount,
+                        completed);
+        } catch (IllegalStateException persistenceException) {
+            persistenceWarning = "\nProgress could not be saved: "
+                    + persistenceException.getMessage();
+        }
+        controller.celebrateAchievements(unlockedAchievements);
+        StringBuilder result = new StringBuilder(resultMessage)
+                .append("\nYour Final Score: ").append(score).append("/").append(quizQuestions.size())
+                .append("\nEarned: +").append(earnedExperiencePoints).append(" points")
+                .append(persistenceWarning);
+        if (!unlockedAchievements.isEmpty()) {
+            result.append("\nAchievements unlocked: ");
+            for (int index = 0; index < unlockedAchievements.size(); index++) {
+                if (index > 0) result.append(", ");
+                result.append(unlockedAchievements.get(index).getName());
+            }
+        }
+        controller.showAlert(result.toString());
         controller.showStudentScreen("STUDENT_DASH");
+    }
+
+    private void notifyQuizEvent(QuizEvent event) {
+        if (quizEventListener != null) {
+            quizEventListener.accept(event);
+        }
     }
 }

@@ -1,5 +1,6 @@
 package App.controller;
 
+import Mascot.Reward;
 import App.model.CourseCatalog;
 import App.model.QuizQuestionBank;
 import App.model.UserSession;
@@ -10,6 +11,7 @@ import App.ui.CoursePanel;
 import App.ui.DashboardPanel;
 import App.ui.PracticePanel;
 import App.ui.QuizPlayPanel;
+import App.ui.RewardsPanel;
 import App.ui.SidebarNav;
 import App.ui.TeacherDashboardPanel;
 import App.ui.Theme;
@@ -29,6 +31,7 @@ public class ApplicationController extends JFrame {
 
     private UserSession userSession = new UserSession();
     private DashboardPanel studentDashboardPanel;
+    private RewardsPanel studentRewardsPanel;
     private CoursePanel studentCoursePanel;
     private ClassroomPanel studentClassroomPanel;
     private QuizPlayPanel quizPlayPanel;
@@ -82,11 +85,14 @@ public class ApplicationController extends JFrame {
         rootScreenContainer.add(createWelcomeScreen(), "WELCOME");
 
         studentDashboardPanel = new DashboardPanel(this);
+        studentRewardsPanel = new RewardsPanel(this);
         studentCoursePanel = new CoursePanel(this);
         studentClassroomPanel = new ClassroomPanel(this, false);
         quizPlayPanel = new QuizPlayPanel(this);
+        quizPlayPanel.setQuizEventListener(studentDashboardPanel::handleQuizEvent);
 
         studentScreenContainer.add(studentDashboardPanel, "STUDENT_DASH");
+        studentScreenContainer.add(studentRewardsPanel, "REWARDS");
         studentScreenContainer.add(new PracticePanel(this), "PRACTICE");
         studentScreenContainer.add(studentCoursePanel, "COURSES");
         studentScreenContainer.add(studentClassroomPanel, "STUDENT_CLASS");
@@ -183,6 +189,8 @@ public class ApplicationController extends JFrame {
     }
 
     public void start() {
+        studentDashboardPanel.setStudyBuddyActive(false);
+        studentRewardsPanel.setStudyBuddyActive(false);
         setVisible(true);
         userSession.logout();
         rootScreenLayout.show(rootScreenContainer, "WELCOME");
@@ -198,6 +206,8 @@ public class ApplicationController extends JFrame {
         if (confirmationResult != JOptionPane.YES_OPTION) {
             return;
         }
+        studentDashboardPanel.setStudyBuddyActive(false);
+        studentRewardsPanel.setStudyBuddyActive(false);
         userSession.logout();
         rootScreenLayout.show(rootScreenContainer, "WELCOME");
     }
@@ -255,10 +265,20 @@ public class ApplicationController extends JFrame {
     public void showStudentScreen(String screenName) {
         if (!requireStudentSession()) return;
         studentDashboardPanel.refresh();
+        studentDashboardPanel.setStudyBuddyActive("STUDENT_DASH".equals(screenName));
+        if ("REWARDS".equals(screenName)) {
+            studentRewardsPanel.refresh();
+        }
+        studentRewardsPanel.setStudyBuddyActive("REWARDS".equals(screenName));
         studentCoursePanel.refresh();
         studentClassroomPanel.refresh();
         rootScreenLayout.show(rootScreenContainer, "STUDENT_APP");
         studentScreenLayout.show(studentScreenContainer, screenName);
+    }
+
+    public void celebrateAchievements(java.util.List<Reward.Achievement> achievements) {
+        studentDashboardPanel.celebrateAchievements(achievements);
+        studentRewardsPanel.celebrateAchievements(achievements);
     }
 
     public void showTeacherScreen(String screenName) {
@@ -277,10 +297,17 @@ public class ApplicationController extends JFrame {
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBorder(new EmptyBorder(75, 35, 75, 35));
 
-        JPanel logoBox = Theme.createRoundedCard(Theme.DEEP_TEAL, 0);
-        logoBox.setPreferredSize(new Dimension(75, 75));
-        logoBox.setMaximumSize(new Dimension(75, 75));
-        logoBox.setAlignmentX(Component.CENTER_ALIGNMENT);
+        ImageIcon loginLogoIcon = Theme.loadAssetIcon("assets/logo/logo.png", 70, 70);
+        JLabel loginLogo = new JLabel(loginLogoIcon, SwingConstants.CENTER);
+        loginLogo.setPreferredSize(new Dimension(75, 75));
+        loginLogo.setMinimumSize(new Dimension(75, 75));
+        loginLogo.setMaximumSize(new Dimension(75, 75));
+        loginLogo.setAlignmentX(Component.CENTER_ALIGNMENT);
+        if (loginLogoIcon == null) {
+            loginLogo.setText("CodeDigo");
+            loginLogo.setFont(new Font(Theme.UI_FONT, Font.BOLD, 13));
+            loginLogo.setForeground(Theme.DEEP_TEAL);
+        }
 
         JLabel title = new JLabel("Learn to Code.");
         title.setFont(new Font(Theme.UI_FONT, Font.BOLD, 34));
@@ -339,7 +366,7 @@ public class ApplicationController extends JFrame {
         signInButtons.add(studentSignInButton);
         signInButtons.add(teacherSignInButton);
 
-        panel.add(logoBox);
+        panel.add(loginLogo);
         panel.add(Box.createVerticalStrut(18));
         panel.add(title);
         panel.add(Box.createVerticalStrut(6));

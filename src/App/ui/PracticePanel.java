@@ -18,6 +18,8 @@ public class PracticePanel extends BaseScreen {
         setBorder(new EmptyBorder(14, 16, 14, 16));
 
         JLabel header = new JLabel("Quick Practice");
+        header.setIcon(Theme.loadNamedIcon("practice", 22, 22, Theme.DEEP_TEAL));
+        header.setIconTextGap(8);
         header.setFont(new Font(Theme.UI_FONT, Font.BOLD, 20));
         header.setForeground(Theme.TEXT_DARK);
 

@@ -1,0 +1,10 @@
+package App.model;
+
+public enum QuizEvent {
+    QUESTION_PRESENTED,
+    CHALLENGING_QUESTION,
+    CORRECT_ANSWER,
+    INCORRECT_ANSWER,
+    QUIZ_COMPLETED,
+    TIME_EXPIRED
+}

@@ -9,6 +9,7 @@ import javax.swing.text.JTextComponent;
 import java.awt.*;
 import java.awt.event.ContainerAdapter;
 import java.awt.event.ContainerEvent;
+import java.awt.image.BufferedImage;
 import java.io.File;
 
 public class Theme {
@@ -254,5 +255,40 @@ public class Theme {
         Image scaledImage = originalIcon.getImage().getScaledInstance(
                 width, height, Image.SCALE_SMOOTH);
         return new ImageIcon(scaledImage);
+    }
+
+    public static ImageIcon loadNamedIcon(String iconName, int width, int height) {
+        return loadNamedIcon(iconName, width, height, null);
+    }
+
+    public static ImageIcon loadNamedIcon(
+            String iconName,
+            int width,
+            int height,
+            Color tint) {
+        if (iconName == null || iconName.trim().isEmpty()
+                || iconName.contains("/") || iconName.contains("\\")) {
+            throw new IllegalArgumentException("Icon name must be a non-empty filename.");
+        }
+        ImageIcon icon = loadAssetIcon(
+                new File("assets").toPath()
+                        .resolve("icons")
+                        .resolve(iconName + ".png")
+                        .toString(),
+                width,
+                height);
+        if (icon == null || tint == null) {
+            return icon;
+        }
+
+        BufferedImage tintedImage = new BufferedImage(
+                icon.getIconWidth(), icon.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = tintedImage.createGraphics();
+        graphics.drawImage(icon.getImage(), 0, 0, null);
+        graphics.setComposite(AlphaComposite.SrcIn);
+        graphics.setColor(tint);
+        graphics.fillRect(0, 0, tintedImage.getWidth(), tintedImage.getHeight());
+        graphics.dispose();
+        return new ImageIcon(tintedImage);
     }
 }

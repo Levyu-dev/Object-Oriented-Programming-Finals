@@ -15,16 +15,17 @@ public class SidebarNav extends JPanel {
 
         if (teacherMode) {
             JButton teacherDashboardButton = Theme.createCircleButton("Dash", "Teacher Dashboard");
-            setNavIcon(teacherDashboardButton, "assets/icons/dashboard.png");
+            setNavIcon(teacherDashboardButton, "dashboard");
             teacherDashboardButton.addActionListener(
                     event -> controller.showTeacherScreen("TEACHER_DASH"));
 
             JButton assignmentsButton = Theme.createCircleButton("Assign", "Manage Assignments");
-            setNavIcon(assignmentsButton, "assets/icons/classroom.png");
+            setNavIcon(assignmentsButton, "classroom");
             assignmentsButton.addActionListener(
                     event -> controller.showTeacherScreen("TEACHER_CLASS"));
 
             JButton benchmarkButton = Theme.createCircleButton("DSA", "Algorithm Benchmarks");
+            setNavIcon(benchmarkButton, "chart-no-axes-column-increasing");
             benchmarkButton.addActionListener(
                     event -> controller.showTeacherScreen("TEACHER_BENCHMARK"));
 
@@ -35,22 +36,27 @@ public class SidebarNav extends JPanel {
             add(benchmarkButton);
         } else {
             JButton studentHomeButton = Theme.createCircleButton("Home", "Student Dashboard");
-            setNavIcon(studentHomeButton, "assets/icons/dashboard.png");
+            setNavIcon(studentHomeButton, "dashboard");
             studentHomeButton.addActionListener(
                     event -> controller.showStudentScreen("STUDENT_DASH"));
 
             JButton practiceButton = Theme.createCircleButton("Prac", "Practice");
-            setNavIcon(practiceButton, "assets/icons/practice.png");
+            setNavIcon(practiceButton, "practice");
             practiceButton.addActionListener(event -> controller.showStudentScreen("PRACTICE"));
 
             JButton coursesButton = Theme.createCircleButton("Course", "Browse courses");
-            setNavIcon(coursesButton, "assets/icons/roadmap.png");
+            setNavIcon(coursesButton, "roadmap");
             coursesButton.addActionListener(event -> controller.showStudentScreen("COURSES"));
 
             JButton classroomButton = Theme.createCircleButton("Class", "My Classroom");
-            setNavIcon(classroomButton, "assets/icons/classroom.png");
+            setNavIcon(classroomButton, "classroom");
             classroomButton.addActionListener(
                     event -> controller.showStudentScreen("STUDENT_CLASS"));
+
+            JButton rewardsButton = Theme.createCircleButton("Rewards", "Rewards and achievements");
+            setNavIcon(rewardsButton, "reward");
+            rewardsButton.addActionListener(
+                    event -> controller.showStudentScreen("REWARDS"));
 
             add(studentHomeButton);
             add(Box.createVerticalStrut(16));
@@ -59,17 +65,20 @@ public class SidebarNav extends JPanel {
             add(coursesButton);
             add(Box.createVerticalStrut(16));
             add(classroomButton);
+            add(Box.createVerticalStrut(16));
+            add(rewardsButton);
         }
 
         JButton signOutButton = Theme.createCircleButton("Sign Out", "Sign out of the current session");
+        setNavIcon(signOutButton, "sign-out");
         signOutButton.addActionListener(event -> controller.logout());
 
         add(Box.createVerticalGlue());
         add(signOutButton);
     }
 
-    private void setNavIcon(JButton button, String path) {
-        ImageIcon icon = Theme.loadAssetIcon(path, 24, 24);
+    private void setNavIcon(JButton button, String iconName) {
+        ImageIcon icon = Theme.loadNamedIcon(iconName, 24, 24);
         if (icon != null) {
             button.setIcon(icon);
             button.setText("");
