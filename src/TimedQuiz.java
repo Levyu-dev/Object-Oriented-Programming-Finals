@@ -1,72 +1,89 @@
+
 package Quiz;
-import java.util.*;
+
+import java.util.List;
+import java.util.Scanner;
 
 public class TimedQuiz extends Quiz {
-    private final int timeLimitSeconds;
-    private boolean finishedInTime;
+
+    private int timeLimitSeconds;
+    private long startTime;
+    private long endTime;
+    private boolean timeExpired;
 
     public TimedQuiz(String title, int timeLimitSeconds) {
         super(title);
+
         if (timeLimitSeconds <= 0) {
-            throw new IllegalArgumentException("Time limit must be greater than 0.");
+            throw new IllegalArgumentException(
+                    "Time limit must be greater than zero."
+            );
         }
+
         this.timeLimitSeconds = timeLimitSeconds;
+        this.timeExpired = false;
     }
 
     @Override
     public void play(Scanner input) {
-        if (!prepare()) return;
+        if (input == null) {
+            System.out.println("Scanner cannot be null.");
+            return;
+        }
 
-        finishedInTime = true;
-        long limitMs = timeLimitSeconds * 1000L;
-        long start = System.currentTimeMillis();
+        if (!prepare()) {
+            return;
+        }
 
-        System.out.println("\n=== " + getModeName() + " (TIMED) ===");
-        System.out.println("You have " + timeLimitSeconds + " seconds. Go!");
+        startTime = System.currentTimeMillis();
+        timeExpired = false;
 
-        for (Questions q : getShuffledQuestions()) { //new code line
-            long remaining = limitMs - (System.currentTimeMillis() - start);
-            if (remaining <= 0) {
-                System.out.println("\nTIME'S UP!");
-                finishedInTime = false;
+        List<Questions> quizQuestions = getShuffledQuestions();
+
+        System.out.println("\nTime Limit: " + timeLimitSeconds + " seconds!");
+        System.out.println("Answer as many questions as you can.");
+
+        for (Questions question : quizQuestions) {
+            if (getElapsedSeconds() >= timeLimitSeconds) {
+                timeExpired = true;
+                System.out.println("\nTime is up!");
                 break;
             }
 
-            System.out.println("\nTime left: " + (remaining / 1000) + "s");
-            boolean correct = q.askQuestions(input);
-
-            if (System.currentTimeMillis() - start > limitMs) {
-                System.out.println("(Too late! That answer doesn't count, even if it was correct.)");
-                recordResult(false);
-                finishedInTime = false;
-                break;
-            }
+            boolean correct = question.askQuestions(input);
             recordResult(correct);
         }
 
+        endTime = System.currentTimeMillis();
+
         showSummary();
+        System.out.println("Time Used: " + getElapsedSeconds() + " seconds");
     }
 
-    private boolean earnedBonus() {
-        return finishedInTime && getScore() > 0;
-    }
+    private long getElapsedSeconds() {
+        long currentTime = (endTime == 0)
+                ? System.currentTimeMillis()
+                : endTime;
 
-    @Override
-    protected void showSummary() {
-        super.showSummary();
-        if (!finishedInTime) {
-            System.out.println("You ran out of time.");
-        } else if (earnedBonus()) {
-            System.out.println("You finished before the timer ran out! (+20 bonus XP included)");
-        } else {
-            System.out.println("You finished in time, but with no correct answers there is no bonus.");
-        }
+        return (currentTime - startTime) / 1000;
     }
 
     @Override
     public int getXpEarned() {
-        return super.getXpEarned() + (earnedBonus() ? 20 : 0);
+        int baseXP = super.getXpEarned();
+
+        if (!timeExpired && answeredQuestions == questions.size()) {
+            return baseXP + 20;
+        }
+
+        return baseXP;
     }
 
-    public int getTimeLimitSeconds() { return timeLimitSeconds; }
+    public int getTimeLimitSeconds() {
+        return timeLimitSeconds;
+    }
+
+    public boolean isTimeExpired() {
+        return timeExpired;
+    }
 }

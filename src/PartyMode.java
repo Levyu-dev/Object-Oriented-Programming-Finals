@@ -1,122 +1,158 @@
+
 package Quiz;
-import java.util.*;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Scanner;
 
 public class PartyMode implements GameMode {
 
-    private static class PartyPlayer {
-        private final String name;
-        private boolean alive = true;
-        private int score = 0;
-
-        PartyPlayer(String name) { this.name = name; }
-    }
-
     private final List<Questions> questions;
-    private final List<PartyPlayer> players = new ArrayList<>();
+    private final List<Player> players;
 
-    public PartyMode(List<Questions> questions) {
-        this.questions = new ArrayList<>(questions);
+    public PartyMode(List<Questions> questionBank) {
+        questions = new ArrayList<>();
+        players = new ArrayList<>();
+
+        if (questionBank != null) {
+            questions.addAll(questionBank);
+        }
     }
 
-    public void addPlayer(String name) throws InvalidQuizSubmissionException {
-        if (name == null || name.trim().isEmpty()) {
-            throw new InvalidQuizSubmissionException("Player name cannot be blank.");
+    public void addPlayer(String playerName) {
+        if (playerName == null || playerName.trim().isEmpty()) {
+            System.out.println("Player name cannot be empty.");
+            return;
         }
-        for (PartyPlayer p : players) {
-            if (p.name.equalsIgnoreCase(name.trim())) {
-                throw new InvalidQuizSubmissionException("The name '" + name.trim() + "' is already taken.");
-            }
-        }
-        players.add(new PartyPlayer(name.trim()));
+
+        players.add(new Player(playerName.trim()));
+        System.out.println(playerName + " joined Party Mode!");
     }
 
     @Override
     public void play(Scanner input) {
+        if (input == null) {
+            System.out.println("Scanner cannot be null.");
+            return;
+        }
+
         if (players.size() < 2) {
-            System.out.println("Party Mode needs at least 2 players.");
+            System.out.println("Party Mode requires at least 2 players.");
             return;
         }
+
         if (questions.isEmpty()) {
-            System.out.println("Party Mode has no questions.");
+            System.out.println("No questions are available.");
             return;
         }
 
-        Collections.shuffle(questions);
-        System.out.println("\n=== PARTY MODE ===");
-        System.out.println("Wrong answer = eliminated. Last player standing wins!");
+        List<Questions> gameQuestions = new ArrayList<>(questions);
+        Collections.shuffle(gameQuestions);
 
-        int round = 1;
-        for (Questions q : questions) {
-            List<PartyPlayer> alive = getAlivePlayers();
-            if (alive.size() <= 1) break;
+        System.out.println("\n===== PARTY MODE =====");
+        System.out.println("Players: " + players.size());
 
-            System.out.println("\n----- Round " + round + " (" + alive.size() + " players left) -----");
+        for (Questions question : gameQuestions) {
+            int aliveCount = 0;
 
-            List<PartyPlayer> wrong = new ArrayList<>();
-            for (PartyPlayer p : alive) {
-                System.out.println("\n>> " + p.name + "'s turn (pass the keyboard!)");
-                q.showQuestions();
-                System.out.print("Enter your answer: ");
-                String answer = input.nextLine();
+            for (Player player : players) {
+                if (player.isAlive()) {
+                    aliveCount++;
+                }
+            }
 
-                if (q.checkAnswer(answer)) {
-                    p.score++;
+            if (aliveCount <= 1) {
+                break;
+            }
+
+            System.out.println("\n Next Question ");
+
+            for (Player player : players) {
+                if (!player.isAlive()) {
+                    continue;
+                }
+
+                System.out.println("\nPlayer: " + player.getName());
+
+                boolean correct = question.askQuestions(input);
+
+                if (correct) {
+                    player.addScore(1);
+                    System.out.println("Correct! You gained 1 point.");
                 } else {
-                    wrong.add(p);
-                }
-                hideScreen();
-            }
-
-            System.out.println("----- Round " + round + " results -----");
-            System.out.println("The correct answer was: " + q.correctAnswer);
-            for (PartyPlayer p : alive) {
-                System.out.println(" - " + p.name + ": " + (wrong.contains(p) ? "Wrong" : "Correct"));
-            }
-
-            if (wrong.size() == alive.size()) {
-                System.out.println("Everyone missed it! Nobody is eliminated this round.");
-            } else {
-                for (PartyPlayer p : wrong) {
-                    p.alive = false;
-                    System.out.println(p.name + " has been ELIMINATED!");
+                    player.eliminate();
+                    System.out.println(
+                            player.getName() + " has been eliminated!"
+                    );
                 }
             }
-            round++;
         }
 
         showResults();
     }
 
-    private void hideScreen() {
-        for (int i = 0; i < 40; i++) System.out.println();
-    }
-
-    private List<PartyPlayer> getAlivePlayers() {
-        List<PartyPlayer> alive = new ArrayList<>();
-        for (PartyPlayer p : players) {
-            if (p.alive) alive.add(p);
-        }
-        return alive;
-    }
-
     private void showResults() {
-        List<PartyPlayer> alive = getAlivePlayers();
-        System.out.println("\n=== PARTY MODE OVER ===");
-        if (alive.size() == 1) {
-            System.out.println("WINNER: " + alive.get(0).name + "!");
-        } else {
-            System.out.print("Questions ran out! It's a tie between: ");
-            for (int i = 0; i < alive.size(); i++) {
-                System.out.print(alive.get(i).name + (i < alive.size() - 1 ? ", " : ""));
+        System.out.println("\nPARTY MODE RESULTS ");
+
+        Player winner = null;
+
+        for (Player player : players) {
+            System.out.println(
+                    player.getName()
+                    + " | Score: " + player.getScore()
+                    + " | Alive: " + player.isAlive()
+            );
+
+            if (player.isAlive()) {
+                winner = player;
             }
-            System.out.println();
         }
-        System.out.println("\nFinal scores:");
-        for (PartyPlayer p : players) {
-            System.out.println(" - " + p.name + ": " + p.score + (p.alive ? "" : " (eliminated)"));
+
+        if (winner != null) {
+            System.out.println("\nWinner: " + winner.getName());
+        } else {
+            System.out.println("\nNo player survived!");
         }
+
+    
     }
 
     @Override
-    public String getModeName() { return "Party Mode"; }
+    public String getModeName() {
+        return "Party Mode";
+    }
+
+    private static class Player {
+
+        private final String name;
+        private int score;
+        private boolean alive;
+
+        public Player(String name) {
+            this.name = name;
+            this.score = 0;
+            this.alive = true;
+        }
+
+        public void addScore(int points) {
+            score += points;
+        }
+
+        public void eliminate() {
+            alive = false;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public int getScore() {
+            return score;
+        }
+
+        public boolean isAlive() {
+            return alive;
+        }
+    }
 }

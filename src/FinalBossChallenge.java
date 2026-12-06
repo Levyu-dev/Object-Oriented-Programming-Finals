@@ -1,7 +1,11 @@
+
 package Quiz;
-import java.util.*;
+
+import java.util.List;
+import java.util.Scanner;
 
 public class FinalBossChallenge extends Quiz {
+
     private final String bossName;
     private final int bossMaxHealth;
     private final int damagePerHit;
@@ -11,73 +15,144 @@ public class FinalBossChallenge extends Quiz {
     private int lives;
     private boolean victory;
 
-    public FinalBossChallenge(String bossName, int bossMaxHealth, int damagePerHit, int startingLives) {
-        super("FINAL BOSS: " + bossName);
-        if (bossMaxHealth <= 0 || damagePerHit <= 0 || startingLives <= 0) {
-            throw new IllegalArgumentException("Boss stats must be greater than 0.");
+    public FinalBossChallenge(
+            String bossName,
+            int bossMaxHealth,
+            int damagePerHit,
+            int startingLives
+    ) {
+        super("Final Boss Challenge");
+
+        if (bossName == null || bossName.trim().isEmpty()) {
+            throw new IllegalArgumentException("Boss name cannot be empty.");
         }
+
+        if (bossMaxHealth <= 0 || damagePerHit <= 0 || startingLives <= 0) {
+            throw new IllegalArgumentException(
+                    "Boss health, damage, and lives must be greater than zero."
+            );
+        }
+
         this.bossName = bossName;
         this.bossMaxHealth = bossMaxHealth;
         this.damagePerHit = damagePerHit;
         this.startingLives = startingLives;
+
+        this.bossHealth = bossMaxHealth;
+        this.lives = startingLives;
+        this.victory = false;
     }
 
     @Override
     public void play(Scanner input) {
-        if (!prepare()) return;
+        if (input == null) {
+            System.out.println("Scanner cannot be null.");
+            return;
+        }
+
+        if (!prepare()) {
+            return;
+        }
 
         bossHealth = bossMaxHealth;
         lives = startingLives;
         victory = false;
 
-        List<Questions> pool = getShuffledQuestions(); 
+        System.out.println("\n===== FINAL BOSS =====");
+        System.out.println("Boss: " + bossName);
+        System.out.println("Boss HP: " + bossHealth);
+        System.out.println("Your Lives: " + lives);
 
-        System.out.println("\nFINAL BOSS MODE ");
-        System.out.println("A wild " + bossName + " appears!");
-        System.out.println("Answer correctly to attack. Wrong answers cost you a life.");
+        List<Questions> quizQuestions = getShuffledQuestions();
 
-        for (Questions q : pool) {
-            if (bossHealth <= 0 || lives <= 0) break;
+        for (Questions question : quizQuestions) {
+            if (bossHealth <= 0 || lives <= 0) {
+                break;
+            }
 
-            printStatus();
-            boolean correct = q.askQuestions(input);
+            System.out.println("\nBoss HP: " + bossHealth);
+            System.out.println("Your Lives: " + lives);
+
+            boolean correct = question.askQuestions(input);
             recordResult(correct);
 
             if (correct) {
-                bossHealth = Math.max(0, bossHealth - damagePerHit);
-                System.out.println("You hit " + bossName + " for " + damagePerHit + " damage!");
+                bossHealth -= damagePerHit;
+
+                if (bossHealth < 0) {
+                    bossHealth = 0;
+                }
+
+                System.out.println(
+                        "Correct! You dealt " + damagePerHit + " damage!"
+                );
+
             } else {
                 lives--;
-                System.out.println(bossName + " strikes back! You lose a life.");
+                System.out.println("Wrong answer! You lost one life.");
             }
         }
 
-        victory = bossHealth <= 0;
-        showSummary();
-    }
+        if (bossHealth <= 0) {
+            victory = true;
+            System.out.println("\nYou defeated " + bossName + "!");
+        } else {
+            System.out.println("\nYou failed to defeat " + bossName + ".");
+        }
 
-    private void printStatus() {
-        System.out.println("\n[" + bossName + " HP: " + bossHealth + "/" + bossMaxHealth
-                + "]  [Your Lives: " + lives + "]");
+        showSummary();
     }
 
     @Override
     protected void showSummary() {
-        System.out.println("\nBoss Battle Over! ");
-        if (victory) {
-            System.out.println("VICTORY! You defeated " + bossName + "!");
-        } else if (lives <= 0) {
-            System.out.println("DEFEAT... " + bossName + " was too strong. Review and try again!");
-        } else {
-            System.out.println("You ran out of questions and " + bossName + " is still standing!");
-        }
-        getResult().display(); 
+        System.out.println("\n===== FINAL BOSS RESULTS =====");
+        System.out.println("Boss: " + bossName);
+        System.out.println("Victory: " + victory);
+        System.out.println("Boss HP Remaining: " + bossHealth);
+        System.out.println("Lives Remaining: " + lives);
+        System.out.println("Questions Answered: " + answeredQuestions);
+        System.out.println("Correct Answers: " + correctAnswers);
+        System.out.println("Score: " + score);
+        System.out.println("XP Earned: " + getXpEarned());
+        System.out.println("==============================");
     }
 
     @Override
     public int getXpEarned() {
-        return super.getXpEarned() + (victory ? 100 : 0);
+        int baseXP = super.getXpEarned();
+
+        if (victory) {
+            return baseXP + 50;
+        }
+
+        return baseXP;
     }
 
-    public boolean isVictory() { return victory; }
+    public String getBossName() {
+        return bossName;
+    }
+
+    public int getBossMaxHealth() {
+        return bossMaxHealth;
+    }
+
+    public int getBossHealth() {
+        return bossHealth;
+    }
+
+    public int getDamagePerHit() {
+        return damagePerHit;
+    }
+
+    public int getStartingLives() {
+        return startingLives;
+    }
+
+    public int getLives() {
+        return lives;
+    }
+
+    public boolean isVictory() {
+        return victory;
+    }
 }

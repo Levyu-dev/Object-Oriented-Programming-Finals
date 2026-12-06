@@ -1,132 +1,242 @@
+
 package Quiz;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Scanner;
 
 public class Quiz implements GameMode {
-    private final String title;
-    protected final List<Questions> questions = new ArrayList<>();
-    private QuizSettings settings = QuizSettings.defaults(); 
-    private int score;
-    private int attempts;
-    private boolean resultClaimed; 
 
+    private String title;
+    protected List<Questions> questions;
+    protected QuizSettings settings;
+
+    protected int score;
+    protected int attempts;
+    protected int correctAnswers;
+    protected int answeredQuestions;
+
+    private boolean resultClaimed;
+
+    // Default constructor
     public Quiz(String title) {
+        this(title, QuizSettings.defaults());
+    }
+
+    // Constructor with custom settings
+    public Quiz(String title, QuizSettings settings) {
+        if (title == null || title.trim().isEmpty()) {
+            throw new IllegalArgumentException("Quiz title cannot be empty.");
+        }
+
+        if (settings == null) {
+            throw new IllegalArgumentException("Quiz settings cannot be null.");
+        }
+
         this.title = title;
+        this.settings = settings;
+        this.questions = new ArrayList<>();
+
+        this.score = 0;
+        this.attempts = 0;
+        this.correctAnswers = 0;
+        this.answeredQuestions = 0;
+        this.resultClaimed = false;
     }
 
-    public void addQuestion(Questions q) throws InvalidQuizSubmissionException {
-        if (q == null) {
-            throw new InvalidQuizSubmissionException("Cannot add an empty question to the quiz.");
+    // Add one question
+    public void addQuestion(Questions question) {
+        if (question == null) {
+            return;
         }
-        if (containsQuestion(q)) { 
-            throw new InvalidQuizSubmissionException("Duplicate question: " + q.getQuestionText()); 
-        } 
-        questions.add(q);
-    }
 
-    public void addAll(List<Questions> list) throws InvalidQuizSubmissionException {
-        for (Questions q : list) {
-            if (q != null && containsQuestion(q)) continue; 
+        if (!containsQuestion(question.getQuestionText())) {
+            questions.add(question);
         }
     }
 
-    private boolean containsQuestion(Questions q) {
-        String text = q.getQuestionText().trim(); 
-        for (Questions existing : questions) { 
-            if (existing.getQuestionText().trim().equalsIgnoreCase(text)) { 
-                return true; 
+    // Add multiple questions
+    public void addAll(List<Questions> questionList) {
+        if (questionList == null) {
+            return;
+        }
+
+        for (Questions question : questionList) {
+            addQuestion(question);
+        }
+    }
+
+    // Check if a question already exists
+    private boolean containsQuestion(String questionText) {
+        if (questionText == null) {
+            return false;
+        }
+
+        for (Questions question : questions) {
+            if (question.getQuestionText() != null
+                    && question.getQuestionText().equalsIgnoreCase(questionText)) {
+                return true;
             }
         }
-        return false; 
-    } 
 
-    protected List<Questions> getShuffledQuestions() { 
-        List<Questions> copy = new ArrayList<>(questions); 
-        Collections.shuffle(copy); 
-        return copy;
-    } 
-
-    // Throws if the quiz can't be started
-    protected void validateReady() throws InvalidQuizSubmissionException {
-        if (questions.isEmpty()) {
-            throw new InvalidQuizSubmissionException("The quiz has no questions yet.");
-        }
+        return false;
     }
 
-    // Checks the quiz and resets progress; returns false if it can't start
+    // Return shuffled copy of the question list
+    protected List<Questions> getShuffledQuestions() {
+        List<Questions> shuffled = new ArrayList<>(questions);
+        Collections.shuffle(shuffled);
+        return shuffled;
+    }
+
+    // Prepare quiz before starting
     protected boolean prepare() {
         try {
-            validateReady();
+            settings.checkCanStart(attempts);
+
+            if (questions.isEmpty()) {
+                throw new InvalidQuizSubmissionException(
+                        "This quiz has no questions available."
+                );
+            }
+
             resetProgress();
+            attempts++;
+
+            System.out.println("\n===== " + title + " =====");
+            System.out.println("Quiz is starting!");
+            System.out.println("Total Questions: " + questions.size());
+
             return true;
+
         } catch (InvalidQuizSubmissionException e) {
-            System.out.println("Cannot start: " + e.getMessage());
+            System.out.println("Cannot start quiz: " + e.getMessage());
             return false;
         }
     }
 
+    // Reset score and result data for a new attempt
     protected void resetProgress() {
         score = 0;
-        attempts = 0;
-        resultClaimed = false; 
+        correctAnswers = 0;
+        answeredQuestions = 0;
+        resultClaimed = false;
     }
 
+    // Record the answer result
     protected void recordResult(boolean correct) {
-        attempts++;
+        answeredQuestions++;
+
         if (correct) {
+            correctAnswers++;
             score++;
         }
     }
 
+    // Start quiz
     @Override
     public void play(Scanner input) {
-        if (!prepare()) return;
-
-        System.out.println("\n=== " + title + " ===");
-        for (Questions q : getShuffledQuestions()) { 
-            recordResult(q.askQuestions(input));
+        if (input == null) {
+            System.out.println("Scanner cannot be null.");
+            return;
         }
+
+        if (!prepare()) {
+            return;
+        }
+
+        List<Questions> quizQuestions = getShuffledQuestions();
+
+        for (Questions question : quizQuestions) {
+            boolean correct = question.askQuestions(input);
+            recordResult(correct);
+        }
+
         showSummary();
     }
 
+    // Display quiz summary
     protected void showSummary() {
-        System.out.println("\nQuiz Over!");
-        getResult().display(); 
+        System.out.println("\n===== QUIZ SUMMARY =====");
+        System.out.println("Quiz: " + title);
+        System.out.println("Total Questions: " + questions.size());
+        System.out.println("Answered: " + answeredQuestions);
+        System.out.println("Correct Answers: " + correctAnswers);
+        System.out.println("Incorrect Answers: "
+                + (answeredQuestions - correctAnswers));
+        System.out.println("Score: " + score);
+        System.out.println("XP Earned: " + getXpEarned());
+        System.out.println("========================");
     }
 
-    public QuizResult getResult() { 
-        return new QuizResult(title, questions.size(), attempts, score, getXpEarned(), settings.getPassingScore()); 
-    } //new code line
+    // Generate quiz result
+    public QuizResult getResult() {
+        if (attempts == 0) {
+            return null;
+        }
 
-    // Returns true only the first time per finished attempt, so XP is saved once
-    public boolean claimResult() { 
-        if (resultClaimed || attempts == 0) return false; 
-        resultClaimed = true; 
-        return true; 
+        return new QuizResult(
+                title,
+                questions.size(),
+                answeredQuestions,
+                correctAnswers,
+                getXpEarned(),
+                settings.getPassingScore()
+        );
     }
 
-    public void setSettings(QuizSettings settings) { 
-        if (settings == null) throw new IllegalArgumentException("Settings cannot be null."); 
-        this.settings = settings; 
-    } 
+    // Claim result once
+    public boolean claimResult() {
+        if (resultClaimed || attempts == 0) {
+            return false;
+        }
 
-    public QuizSettings getSettings() { return settings; } 
-
-    @Override
-    public String getModeName() { return title; }
-
-    public int getScore() { return score; }
-
-    public int getAttempts() { return attempts; }
-
-    public int getTotalQuestions() { return questions.size(); }
-
-    public double getAccuracy() {
-        return attempts == 0 ? 0 : (score * 100.0) / attempts;
+        resultClaimed = true;
+        return true;
     }
 
-    // Subclasses override this (polymorphism)
+    // Calculate XP
     public int getXpEarned() {
         return score * 10;
+    }
+
+    // Interface method
+    @Override
+    public String getModeName() {
+        return title;
+    }
+
+    // Getters
+    public String getTitle() {
+        return title;
+    }
+
+    public int getScore() {
+        return score;
+    }
+
+    public int getAttempts() {
+        return attempts;
+    }
+
+    public int getCorrectAnswers() {
+        return correctAnswers;
+    }
+
+    public int getAnsweredQuestions() {
+        return answeredQuestions;
+    }
+
+    public int getTotalQuestions() {
+        return questions.size();
+    }
+
+    public List<Questions> getQuestions() {
+        return Collections.unmodifiableList(questions);
+    }
+
+    public QuizSettings getSettings() {
+        return settings;
     }
 }
