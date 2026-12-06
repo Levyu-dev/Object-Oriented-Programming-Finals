@@ -50,6 +50,8 @@ public class CoursePanel extends BaseScreen {
         header.setBackground(Theme.PALE_LIME);
 
         JLabel title = new JLabel("OOP Basics Roadmap");
+        title.setIcon(Theme.loadNamedIcon("roadmap", 22, 22, Theme.DEEP_TEAL));
+        title.setIconTextGap(8);
         title.setFont(new Font(Theme.UI_FONT, Font.BOLD, 20));
         title.setForeground(Theme.TEXT_DARK);
 
@@ -70,7 +72,8 @@ public class CoursePanel extends BaseScreen {
 
         JScrollPane roadmapScrollPane = new JScrollPane(roadmapList);
         roadmapScrollPane.setBorder(null);
-        roadmapScrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        roadmapScrollPane.setHorizontalScrollBarPolicy(
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         roadmapScrollPane.getVerticalScrollBar().setUnitIncrement(16);
 
         add(header, BorderLayout.NORTH);

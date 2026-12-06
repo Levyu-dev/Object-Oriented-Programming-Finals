@@ -30,6 +30,8 @@ public class ClassroomPanel extends BaseScreen {
         setBorder(new EmptyBorder(12, 16, 24, 16));
 
         titleLabel = new JLabel("Classroom");
+        titleLabel.setIcon(Theme.loadNamedIcon("classroom", 22, 22, Theme.DEEP_TEAL));
+        titleLabel.setIconTextGap(8);
         titleLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 18));
         titleLabel.setForeground(Theme.TEXT_DARK);
         titleLabel.setBorder(new EmptyBorder(0, 2, 8, 2));
