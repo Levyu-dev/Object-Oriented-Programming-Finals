@@ -148,15 +148,15 @@ public class PracticePanel extends BaseScreen {
         gameModesSection.setOpaque(false);
         gameModesSection.setLayout(new BoxLayout(gameModesSection, BoxLayout.Y_AXIS));
         gameModesSection.setAlignmentX(Component.CENTER_ALIGNMENT);
-        gameModesSection.setMaximumSize(new Dimension(Integer.MAX_VALUE, 224));
+        gameModesSection.setMaximumSize(new Dimension(Integer.MAX_VALUE, 270));
         JLabel modesLabel = new JLabel("GAME MODES", SwingConstants.CENTER);
-        modesLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 13));
+        modesLabel.setFont(new Font(Theme.UI_FONT, Font.BOLD, 20));
         modesLabel.setForeground(Theme.TEXT_DARK);
         modesLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JPanel modeButtonsPanel = new JPanel(new GridLayout(2, 2, 8, 8));
+        JPanel modeButtonsPanel = new JPanel(new GridLayout(2, 2, 10, 10));
         modeButtonsPanel.setBackground(Theme.PALE_LIME);
-        modeButtonsPanel.setPreferredSize(new Dimension(0, 200));
-        modeButtonsPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 200));
+        modeButtonsPanel.setPreferredSize(new Dimension(0, 240));
+        modeButtonsPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 240));
         String[] modes = {"Practice", "Timed Quiz", "Final Boss", "Party Mode"};
         String[] descriptions = {"Own pace", "Beat clock", "Big test", "With friends"};
         for (String mode : modes) {
@@ -164,6 +164,7 @@ public class PracticePanel extends BaseScreen {
             JButton modeButton = Theme.createPrimaryButton(
                     "<html><center><b>" + mode + "</b><br><small>"
                             + descriptions[modeIndex] + "</small></center></html>");
+            modeButton.setFont(new Font(Theme.UI_FONT, Font.BOLD, 15));
             modeButtons.add(modeButton);
             modeButton.addActionListener(event -> startGameMode(mode));
             modeButtonsPanel.add(modeButton);
